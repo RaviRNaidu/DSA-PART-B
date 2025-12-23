@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Campus Route Planner</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome for icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-dark navbar-custom sticky-top">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">
+                <i class="fas fa-map-location-dot"></i> Smart Campus Route Planner
+            </span>
+            <span class="navbar-text">RVCE Campus Navigation System</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid main-container">
+        <div class="row">
+            <!-- Sidebar - Route Planner Panel -->
+            <div class="col-lg-4">
+                <div class="card shadow-lg panel-card mt-4">
+                    <div class="card-header bg-header text-white">
+                        <h5 class="mb-0"><i class="fas fa-route"></i> Route Planner</h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- Start Location -->
+                        <div class="mb-3">
+                            <label for="startLocation" class="form-label fw-bold">
+                                <i class="fas fa-circle-dot start-dot"></i> Start Location
+                            </label>
+                            <select class="form-select form-select-lg" id="startLocation">
+                                <option value="">-- Select Starting Point --</option>
+                                <option value="1">Main Gate</option>
+                                <option value="2">Admin Office</option>
+                                <option value="3">CSE Block</option>
+                                <option value="4">Library</option>
+                                <option value="5">Cafeteria</option>
+                                <option value="6">ECE Block</option>
+                                <option value="7">Sports Complex</option>
+                                <option value="8">Hostel Block A</option>
+                                <option value="9">Medical Center</option>
+                                <option value="10">Parking Area</option>
+                            </select>
+                        </div>
+
+                        <!-- Destination -->
+                        <div class="mb-3">
+                            <label for="destination" class="form-label fw-bold">
+                                <i class="fas fa-location-dot end-dot"></i> Destination
+                            </label>
+                            <select class="form-select form-select-lg" id="destination">
+                                <option value="">-- Select Destination --</option>
+                                <option value="1">Main Gate</option>
+                                <option value="2">Admin Office</option>
+                                <option value="3">CSE Block</option>
+                                <option value="4">Library</option>
+                                <option value="5">Cafeteria</option>
+                                <option value="6">ECE Block</option>
+                                <option value="7">Sports Complex</option>
+                                <option value="8">Hostel Block A</option>
+                                <option value="9">Medical Center</option>
+                                <option value="10">Parking Area</option>
+                            </select>
+                        </div>
+
+                        <!-- Algorithm Selection -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold"><i class="fas fa-cog"></i> Algorithm</label>
+                            <div class="btn-group w-100" role="group">
+                                <input type="radio" class="btn-check" name="algorithm" id="dijkstra" value="dijkstra" checked>
+                                <label class="btn btn-outline-primary" for="dijkstra">
+                                    <i class="fas fa-chart-line"></i> Dijkstra
+                                </label>
+
+                                <input type="radio" class="btn-check" name="algorithm" id="astar" value="astar">
+                                <label class="btn btn-outline-success" for="astar">
+                                    <i class="fas fa-star"></i> A*
+                                </label>
+                            </div>
+                            <small class="text-muted d-block mt-2">
+                                <i class="fas fa-info-circle"></i> 
+                                <span id="algoInfo">Dijkstra: Guaranteed shortest path, explores all directions</span>
+                            </small>
+                        </div>
+
+                        <!-- Find Route Button -->
+                        <button class="btn btn-find-route btn-lg w-100 mb-3" id="findRouteBtn">
+                            <i class="fas fa-search"></i> Find Route
+                        </button>
+
+                        <!-- Loading Spinner -->
+                        <div id="loadingSpinner" class="text-center d-none mb-3">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="text-muted mt-2">Calculating optimal route...</p>
+                        </div>
+
+                        <!-- Error Alert -->
+                        <div id="errorAlert" class="alert alert-danger d-none" role="alert">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <span id="errorMessage"></span>
+                        </div>
+
+                        <!-- Success Alert -->
+                        <div id="successAlert" class="alert alert-success d-none" role="alert">
+                            <i class="fas fa-check-circle"></i> Route found successfully!
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Info Cards -->
+                <div class="card shadow-lg info-card mt-3">
+                    <div class="card-header bg-info text-white">
+                        <h6 class="mb-0"><i class="fas fa-lightbulb"></i> Quick Tips</h6>
+                    </div>
+                    <div class="card-body">
+                        <ul class="list-unstyled small">
+                            <li><i class="fas fa-star text-warning"></i> <strong>A*</strong> - Faster for point-to-point</li>
+                            <li><i class="fas fa-chart-line text-primary"></i> <strong>Dijkstra</strong> - All paths from start</li>
+                            <li><i class="fas fa-walking text-success"></i> Walking time at 5 min/100m</li>
+                            <li><i class="fas fa-traffic-light text-danger"></i> Traffic varies by time</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Content Area -->
+            <div class="col-lg-8">
+                <!-- Route Results -->
+                <div id="resultsContainer" class="mt-4 d-none">
+                    <!-- Route Summary -->
+                    <div class="card shadow-lg result-card mb-4">
+                        <div class="card-header bg-success text-white">
+                            <h5 class="mb-0"><i class="fas fa-flag-checkered"></i> Route Summary</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-4 stat-box">
+                                    <div class="stat-icon">
+                                        <i class="fas fa-road"></i>
+                                    </div>
+                                    <h6>Distance</h6>
+                                    <p class="stat-value" id="distanceValue">0 m</p>
+                                </div>
+                                <div class="col-md-4 stat-box">
+                                    <div class="stat-icon">
+                                        <i class="fas fa-clock"></i>
+                                    </div>
+                                    <h6>Est. Time</h6>
+                                    <p class="stat-value" id="timeValue">0 min</p>
+                                </div>
+                                <div class="col-md-4 stat-box">
+                                    <div class="stat-icon">
+                                        <i class="fas fa-shoe-prints"></i>
+                                    </div>
+                                    <h6>Stops</h6>
+                                    <p class="stat-value" id="stopsValue">0</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Route -->
+                    <div class="card shadow-lg result-card mb-4">
+                        <div class="card-header bg-primary text-white">
+                            <h5 class="mb-0"><i class="fas fa-map-pin"></i> Detailed Route</h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="routePath" class="route-timeline">
+                                <!-- Route steps will be inserted here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Algorithm Performance -->
+                    <div class="card shadow-lg result-card">
+                        <div class="card-header bg-warning text-dark">
+                            <h5 class="mb-0"><i class="fas fa-bolt"></i> Algorithm Performance</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <p class="mb-1"><strong>Algorithm Used:</strong></p>
+                                    <p id="algoUsed" class="text-primary">Dijkstra's Algorithm</p>
+                                </div>
+                                <div class="col-md-6">
+                                    <p class="mb-1"><strong>Nodes Explored:</strong></p>
+                                    <p id="nodesExplored" class="text-info">10/10</p>
+                                </div>
+                            </div>
+                            <hr>
+                            <p class="small text-muted mb-0" id="algoDescription">
+                                Dijkstra's algorithm explores all directions uniformly to guarantee the shortest path.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Campus Map Visualization -->
+                <div id="mapContainer" class="mt-4 d-none">
+                    <div class="card shadow-lg map-card">
+                        <div class="card-header bg-map text-white">
+                            <h5 class="mb-0"><i class="fas fa-map"></i> Campus Map</h5>
+                        </div>
+                        <div class="card-body map-body">
+                            <svg id="campusMapSVG" class="campus-map" width="100%" height="500" viewBox="0 0 900 500">
+                                <defs>
+                                    <!-- Gradients -->
+                                    <linearGradient id="gradEdge" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" style="stop-color:#90caf9;stop-opacity:0.5" />
+                                        <stop offset="100%" style="stop-color:#64b5f6;stop-opacity:0.5" />
+                                    </linearGradient>
+                                    <linearGradient id="gradPathHighlight" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" style="stop-color:#4caf50;stop-opacity:1" />
+                                        <stop offset="100%" style="stop-color:#45a049;stop-opacity:1" />
+                                    </linearGradient>
+                                    <linearGradient id="gradTraffic" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" style="stop-color:#ff6b6b;stop-opacity:0.7" />
+                                        <stop offset="100%" style="stop-color:#ff5252;stop-opacity:0.7" />
+                                    </linearGradient>
+                                    <!-- Filters -->
+                                    <filter id="shadowNode">
+                                        <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.3" />
+                                    </filter>
+                                    <filter id="glowPath">
+                                        <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
+                                        <feMerge>
+                                            <feMergeNode in="coloredBlur"/>
+                                            <feMergeNode in="SourceGraphic"/>
+                                        </feMerge>
+                                    </filter>
+                                </defs>
+
+                                <!-- Background -->
+                                <rect width="900" height="500" fill="#f5f5f5" rx="8"/>
+
+                                <!-- Edges (paths) will be drawn here -->
+                                <g id="edgesGroup"></g>
+
+                                <!-- Path highlight will be drawn here -->
+                                <g id="pathHighlightGroup"></g>
+
+                                <!-- Nodes (buildings) will be drawn here -->
+                                <g id="nodesGroup"></g>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Map Legend -->
+                    <div class="card shadow-lg mt-3 map-legend-card">
+                        <div class="card-body">
+                            <div class="row g-2">
+                                <div class="col-md-3">
+                                    <small class="d-flex align-items-center">
+                                        <span class="legend-dot" style="background-color: #64b5f6;"></span> Regular Path
+                                    </small>
+                                </div>
+                                <div class="col-md-3">
+                                    <small class="d-flex align-items-center">
+                                        <span class="legend-dot" style="background-color: #4caf50;"></span> Shortest Path
+                                    </small>
+                                </div>
+                                <div class="col-md-3">
+                                    <small class="d-flex align-items-center">
+                                        <span class="legend-dot" style="background-color: #ff5252;"></span> Traffic Affected
+                                    </small>
+                                </div>
+                                <div class="col-md-3">
+                                    <small class="d-flex align-items-center">
+                                        <i class="fas fa-circle" style="color: #2196f3; font-size: 6px;"></i> Building
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Welcome Message (Initial State) -->
+                <div id="welcomeContainer" class="mt-4">
+                    <div class="card shadow-lg welcome-card">
+                        <div class="card-body text-center py-5">
+                            <i class="fas fa-map-location-dot welcome-icon mb-4"></i>
+                            <h3 class="mb-3">Welcome to Smart Campus Route Planner</h3>
+                            <p class="text-muted lead mb-4">
+                                Find the fastest route between any two buildings on campus using advanced pathfinding algorithms.
+                            </p>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <div class="feature-box">
+                                        <i class="fas fa-circle-dot"></i>
+                                        <h6>Select Start</h6>
+                                        <p>Choose your starting location</p>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="feature-box">
+                                        <i class="fas fa-location-dot"></i>
+                                        <h6>Choose Destination</h6>
+                                        <p>Pick where you want to go</p>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="feature-box">
+                                        <i class="fas fa-route"></i>
+                                        <h6>Get Route</h6>
+                                        <p>Instant optimal path planning</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Campus Map Info -->
+                    <div class="card shadow-lg mt-4 bg-light">
+                        <div class="card-body">
+                            <h6 class="card-title"><i class="fas fa-building"></i> Campus Buildings</h6>
+                            <div class="building-grid">
+                                <div class="building-item">
+                                    <span class="badge badge-building">1</span> Main Gate
+                                </div>
+                                <div class="building-item">
+                                    <span class="badge badge-building">2</span> Admin Office
+                                </div>
+                                <div class="building-item">
+                                    <span class="badge badge-building">3</span> CSE Block
+                                </div>
+                                <div class="building-item">
+                                    <span class="badge badge-building">4</span> Library
+                                </div>
+                                <div class="building-item">
+                                    <span class="badge badge-building">5</span> Cafeteria
+                                </div>
+                                <div class="building-item">
+                                    <span class="badge badge-building">6</span> ECE Block
+                                </div>
+                                <div class="building-item">
+                                    <span class="badge badge-building">7</span> Sports Complex
+                                </div>
+                                <div class="building-item">
+                                    <span class="badge badge-building">8</span> Hostel Block A
+                                </div>
+                                <div class="building-item">
+                                    <span class="badge badge-building">9</span> Medical Center
+                                </div>
+                                <div class="building-item">
+                                    <span class="badge badge-building">10</span> Parking Area
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer mt-5">
+        <div class="container-fluid text-center py-4">
+            <p class="mb-1">Smart Campus Route Planner v1.0</p>
+            <p class="text-muted small">RVCE DSA Project - 3rd Semester</p>
+        </div>
+    </footer>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Custom JavaScript -->
+    <script src="js/script.js"></script>
+        </section>
+        
+        <!-- Visualization Section -->
+        <section class="visualization-panel">
+            <h2>Campus Graph Visualization</h2>
+            <canvas id="graph-canvas"></canvas>
+        </section>
+        
+        <!-- Statistics Section -->
+        <section class="statistics-panel">
+            <h2>Graph Statistics</h2>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <span class="stat-label">Buildings:</span>
+                    <span class="stat-value" id="stat-buildings">-</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Pathways:</span>
+                    <span class="stat-value" id="stat-pathways">-</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Algorithm Time:</span>
+                    <span class="stat-value" id="stat-time">-</span>
+                </div>
+            </div>
+        </section>
+    </main>
+    
+    <footer>
+        <p>RVCE - Data Structures and Applications Project | Dijkstra's Algorithm for Campus Navigation</p>
+    </footer>
+    
+    <!-- JavaScript -->
+    <script src="js/api.js"></script>
+    <script src="js/visualization.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
