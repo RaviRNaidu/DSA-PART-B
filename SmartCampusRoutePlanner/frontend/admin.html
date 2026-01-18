@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Handler Admin Panel - Smart Campus Route Planner</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome for icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --danger-color: #e74c3c;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --info-color: #3498db;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .admin-navbar {
+            background: linear-gradient(90deg, var(--primary-color), #34495e);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        
+        .admin-container {
+            padding: 30px 0;
+        }
+        
+        .admin-panel {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .panel-header {
+            border-bottom: 3px solid var(--primary-color);
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+        }
+        
+        .panel-header h3 {
+            color: var(--primary-color);
+            font-weight: 600;
+            margin: 0;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        
+        .status-green {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .status-yellow {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        
+        .status-red {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .pathway-item {
+            background: #f8f9fa;
+            border-left: 4px solid var(--danger-color);
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+        }
+        
+        .pathway-header {
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 8px;
+        }
+        
+        .pathway-info {
+            font-size: 0.9rem;
+            color: #555;
+        }
+        
+        .btn-unblock {
+            background-color: var(--success-color);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            margin-top: 10px;
+        }
+        
+        .btn-unblock:hover {
+            background-color: #1e8449;
+        }
+        
+        .btn-block-pathway {
+            background-color: var(--danger-color);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        .btn-block-pathway:hover {
+            background-color: #c0392b;
+        }
+        
+        .form-section {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, var(--info-color), #2980b9);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            margin-top: 10px;
+            opacity: 0.9;
+        }
+        
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100px;
+        }
+        
+        .spinner-border {
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Login Modal Styles */
+        .login-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        .login-box {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            min-width: 400px;
+        }
+
+        .login-box h2 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            font-weight: 600;
+        }
+
+        .login-box .form-group {
+            margin-bottom: 20px;
+        }
+
+        .login-box label {
+            display: block;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 8px;
+        }
+
+        .login-box input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        .login-box input:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 5px rgba(52, 152, 219, 0.3);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(90deg, #2c3e50, #34495e);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+
+        .login-btn:hover {
+            background: linear-gradient(90deg, #1a252f, #2c3e50);
+        }
+
+        .login-error {
+            color: red;
+            margin-bottom: 20px;
+            text-align: center;
+            display: none;
+        }
+
+        .demo-credentials {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f0f0f0;
+            border-radius: 5px;
+            text-align: center;
+            font-size: 13px;
+            color: #555;
+        }
+
+        .demo-credentials strong {
+            color: #2c3e50;
+        }
+
+        #adminContent {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Modal -->
+    <div id="loginModal" class="login-modal">
+        <div class="login-box">
+            <h2>🔐 Campus Handler Admin Login</h2>
+            
+            <div class="login-error" id="loginError"></div>
+            
+            <div class="form-group">
+                <label for="loginUsername">Username</label>
+                <input type="text" id="loginUsername" placeholder="Enter username">
+            </div>
+            
+            <div class="form-group">
+                <label for="loginPassword">Password</label>
+                <input type="password" id="loginPassword" placeholder="Enter password">
+            </div>
+            
+            <button class="login-btn" onclick="authenticate()">
+                <i class="fas fa-sign-in-alt"></i> Login
+            </button>
+            
+
+        </div>
+    </div>
+
+    <!-- Main Admin Content -->
+    <div id="adminContent">
+        <!-- Navigation Bar -->
+        <nav class="navbar admin-navbar sticky-top">
+            <div class="container-fluid">
+                <span class="navbar-brand mb-0 h1" style="color: white;">
+                    <i class="fas fa-lock"></i> Campus Handler Admin Panel
+                </span>
+                <div style="color: white;">
+                    <span id="userDisplay">Campus Handler</span> |
+                    <button onclick="backToPlanner()" style="background: none; border: none; color: #3498db; cursor: pointer; text-decoration: none; font-size: 1rem;">
+                        <i class="fas fa-arrow-left"></i> Back to Planner
+                    </button>
+                    |
+                    <button onclick="logout()" style="background: none; border: none; color: #e74c3c; cursor: pointer; text-decoration: none; font-size: 1rem;">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container admin-container">
+            <!-- Campus Status Section -->
+            <div class="admin-panel">
+                <div class="panel-header">
+                    <h3><i class="fas fa-heartbeat"></i> Campus Status</h3>
+                </div>
+                
+                <div id="statusContainer" class="loading">
+                    <div class="spinner-border text-info" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Block Pathway Section -->
+            <div class="admin-panel">
+                <div class="panel-header">
+                    <h3><i class="fas fa-road-barrier"></i> Block Pathway for Construction</h3>
+                </div>
+                
+                <div class="form-section">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="fromBuilding" class="form-label">From Building</label>
+                            <select id="fromBuilding" class="form-select">
+                                <option value="">-- Select Building --</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="toBuilding" class="form-label">To Building</label>
+                            <select id="toBuilding" class="form-select">
+                                <option value="">-- Select Building --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="reason" class="form-label">Reason for Blocking</label>
+                            <select id="reason" class="form-select">
+                                <option value="">-- Select Reason --</option>
+                                <option value="Construction">Construction Work</option>
+                                <option value="Maintenance">Regular Maintenance</option>
+                                <option value="Emergency">Emergency Repair</option>
+                                <option value="Event">Special Event</option>
+                                <option value="Safety">Safety Issue</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="handlerName" class="form-label">Your Name</label>
+                            <input type="text" id="handlerName" class="form-control" placeholder="Campus Handler Name" readonly>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="expectedUnblock" class="form-label">Expected Unblock Date/Time</label>
+                            <input type="datetime-local" id="expectedUnblock" class="form-control">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="notes" class="form-label">Additional Notes</label>
+                            <input type="text" id="notes" class="form-control" placeholder="Optional notes...">
+                        </div>
+                    </div>
+
+                    <button class="btn-block-pathway" onclick="blockPathway()">
+                        <i class="fas fa-ban"></i> Block Pathway
+                    </button>
+                </div>
+
+                <div id="blockMessage"></div>
+            </div>
+
+            <!-- Currently Blocked Pathways Section -->
+            <div class="admin-panel">
+                <div class="panel-header">
+                    <h3><i class="fas fa-exclamation-triangle"></i> Currently Blocked Pathways</h3>
+                </div>
+                
+                <div id="blockedPathwaysContainer" class="loading">
+                    <div class="spinner-border text-info" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Use absolute URL to reach backend on port 5000
+        const API_BASE_URL = 'http://localhost:5000/api';
+        
+        // Valid admin credentials
+        const VALID_CREDENTIALS = {
+            'admin': 'admin123',
+            'supervisor': 'supervisor123',
+            'handler': 'handler123'
+        };
+        
+        // Authentication Function
+        function authenticate() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            const errorDiv = document.getElementById('loginError');
+            
+            if (!username || !password) {
+                errorDiv.textContent = 'Please enter both username and password';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            if (VALID_CREDENTIALS[username] === password) {
+                // Login successful
+                localStorage.setItem('adminUsername', username);
+                localStorage.setItem('adminLoggedIn', 'true');
+                localStorage.setItem('loginTime', new Date().getTime());
+                
+                // Show admin panel, hide login
+                document.getElementById('loginModal').style.display = 'none';
+                document.getElementById('adminContent').style.display = 'block';
+                
+                // Update UI
+                document.getElementById('userDisplay').textContent = `${username} (Admin)`;
+                document.getElementById('handlerName').value = username;
+                
+                // Load data
+                loadBuildings();
+                loadCampusStatus();
+                loadBlockedPathways();
+                
+                // Clear form
+                document.getElementById('loginUsername').value = '';
+                document.getElementById('loginPassword').value = '';
+            } else {
+                errorDiv.textContent = 'Invalid username or password';
+                errorDiv.style.display = 'block';
+            }
+        }
+        
+        // Logout Function
+        function logout() {
+            localStorage.removeItem('adminUsername');
+            localStorage.removeItem('adminLoggedIn');
+            localStorage.removeItem('loginTime');
+            
+            // Show login, hide admin panel
+            document.getElementById('loginModal').style.display = 'flex';
+            document.getElementById('adminContent').style.display = 'none';
+            
+            // Clear form
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+            document.getElementById('loginError').style.display = 'none';
+        }
+        
+        // Check Authentication on Load
+        function checkAuthOnLoad() {
+            const isLoggedIn = localStorage.getItem('adminLoggedIn') === 'true';
+            const username = localStorage.getItem('adminUsername');
+            
+            if (isLoggedIn && username) {
+                // Already logged in, show admin panel
+                document.getElementById('loginModal').style.display = 'none';
+                document.getElementById('adminContent').style.display = 'block';
+                document.getElementById('userDisplay').textContent = `${username} (Admin)`;
+                document.getElementById('handlerName').value = username;
+            } else {
+                // Not logged in, show login
+                document.getElementById('loginModal').style.display = 'flex';
+                document.getElementById('adminContent').style.display = 'none';
+            }
+        }
+        
+        // Back to Planner Function
+        function backToPlanner() {
+            window.location.href = './index.html';
+        }
+        
+        // Update User Display
+        function updateUserDisplay() {
+            const username = localStorage.getItem('adminUsername');
+            if (username) {
+                document.getElementById('userDisplay').textContent = `${username} (Admin)`;
+                document.getElementById('handlerName').value = username;
+            }
+        }
+        
+        // Load buildings for dropdowns
+        async function loadBuildings() {
+            try {
+                console.log('Fetching buildings from:', `${API_BASE_URL}/buildings`);
+                const response = await fetch(`${API_BASE_URL}/buildings`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                console.log('Response status:', response.status);
+                console.log('Response ok:', response.ok);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                console.log('Buildings data:', data);
+                
+                const fromSelect = document.getElementById('fromBuilding');
+                const toSelect = document.getElementById('toBuilding');
+                
+                // Clear existing options (keep the placeholder)
+                fromSelect.innerHTML = '<option value="">-- Select Building --</option>';
+                toSelect.innerHTML = '<option value="">-- Select Building --</option>';
+                
+                // Add buildings
+                if (data.buildings && Array.isArray(data.buildings)) {
+                    data.buildings.forEach(building => {
+                        const option1 = document.createElement('option');
+                        option1.value = building.id;
+                        option1.textContent = `${building.id}. ${building.name}`;
+                        fromSelect.appendChild(option1);
+                        
+                        const option2 = document.createElement('option');
+                        option2.value = building.id;
+                        option2.textContent = `${building.id}. ${building.name}`;
+                        toSelect.appendChild(option2);
+                    });
+                    console.log(`Successfully loaded ${data.buildings.length} buildings`);
+                } else {
+                    console.warn('Invalid buildings data format:', data);
+                    throw new Error('No buildings found in response');
+                }
+            } catch (error) {
+                console.error('Error loading buildings:', error);
+                document.getElementById('blockMessage').innerHTML = `<div style="color: red; padding: 10px; background: #ffebee; border-radius: 5px;"><i class="fas fa-exclamation-circle"></i> Error loading buildings: ${error.message}</div>`;
+            }
+        }
+        
+        // Load campus status
+        async function loadCampusStatus() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/admin/campus-status`);
+                if (!response.ok) throw new Error('Failed to load campus status');
+                
+                const data = await response.json();
+                
+                let statusHtml = `
+                    <div class="mb-3">
+                        <h5>Overall Status: <span class="status-badge status-${data.severity}">${data.status}</span></h5>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-value">${data.blocked_pathways_count}</div>
+                            <div class="stat-label">Blocked Pathways</div>
+                        </div>
+                `;
+                
+                if (data.by_reason && Object.keys(data.by_reason).length > 0) {
+                    statusHtml += `
+                        <div style="grid-column: 1 / -1; margin-top: 15px;">
+                            <h6>Blockages by Reason:</h6>
+                            <ul style="list-style: none; padding: 0;">
+                    `;
+                    for (const [reason, count] of Object.entries(data.by_reason)) {
+                        statusHtml += `<li style="padding: 5px 0;">• ${reason}: <strong>${count}</strong></li>`;
+                    }
+                    statusHtml += `</ul></div>`;
+                }
+                
+                statusHtml += `</div>`;
+                document.getElementById('statusContainer').innerHTML = statusHtml;
+            } catch (error) {
+                console.error('Error loading campus status:', error);
+                document.getElementById('statusContainer').innerHTML = `<div style="color: red;">Error loading campus status: ${error.message}</div>`;
+            }
+        }
+        
+        // Load blocked pathways
+        async function loadBlockedPathways() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/admin/blocked-pathways`);
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                
+                const data = await response.json();
+                
+                // Handle both array and object formats
+                let pathwaysArray = [];
+                if (Array.isArray(data.blocked_pathways)) {
+                    pathwaysArray = data.blocked_pathways;
+                } else if (typeof data.blocked_pathways === 'object' && data.blocked_pathways !== null) {
+                    // Convert object to array
+                    pathwaysArray = Object.values(data.blocked_pathways);
+                }
+                
+                if (!pathwaysArray || pathwaysArray.length === 0) {
+                    document.getElementById('blockedPathwaysContainer').innerHTML = `
+                        <div style="text-align: center; color: #27ae60; padding: 20px;">
+                            <i class="fas fa-check-circle" style="font-size: 2rem; margin-bottom: 10px;"></i>
+                            <p>No pathways are currently blocked. Campus is fully operational!</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                let html = '';
+                pathwaysArray.forEach(pathway => {
+                    const blockedDate = new Date(pathway.blocked_at).toLocaleString();
+                    const expectedDate = new Date(pathway.expected_unblock).toLocaleString();
+                    
+                    html += `
+                        <div class="pathway-item">
+                            <div class="pathway-header">
+                                🚫 ${pathway.building1_name} ↔ ${pathway.building2_name}
+                            </div>
+                            <div class="pathway-info">
+                                <p style="margin: 5px 0;"><strong>Reason:</strong> ${pathway.reason}</p>
+                                <p style="margin: 5px 0;"><strong>Blocked by:</strong> ${pathway.blocked_by}</p>
+                                <p style="margin: 5px 0;"><strong>Blocked at:</strong> ${blockedDate}</p>
+                                <p style="margin: 5px 0;"><strong>Expected Unblock:</strong> ${expectedDate}</p>
+                                ${pathway.notes ? `<p style="margin: 5px 0;"><strong>Notes:</strong> ${pathway.notes}</p>` : ''}
+                                <button class="btn-unblock" onclick="unblockPathway('${pathway.pathway_id}')">
+                                    <i class="fas fa-lock-open"></i> Unblock Pathway
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                document.getElementById('blockedPathwaysContainer').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading blocked pathways:', error);
+                document.getElementById('blockedPathwaysContainer').innerHTML = `<div style="color: red; padding: 10px; background: #ffebee; border-radius: 5px;"><i class="fas fa-exclamation-circle"></i> Error loading blocked pathways: ${error.message}</div>`;
+            }
+        }
+        
+        // Block pathway
+        async function blockPathway() {
+            const from = document.getElementById('fromBuilding').value;
+            const to = document.getElementById('toBuilding').value;
+            const reason = document.getElementById('reason').value;
+            const handlerName = document.getElementById('handlerName').value;
+            const expectedUnblock = document.getElementById('expectedUnblock').value;
+            const notes = document.getElementById('notes').value;
+            
+            const messageDiv = document.getElementById('blockMessage');
+            
+            if (!from || !to) {
+                messageDiv.innerHTML = '<div style="color: red; padding: 10px; background: #ffebee; border-radius: 5px;">Please select both buildings</div>';
+                return;
+            }
+            
+            if (from === to) {
+                messageDiv.innerHTML = '<div style="color: red; padding: 10px; background: #ffebee; border-radius: 5px;">From and To buildings must be different</div>';
+                return;
+            }
+            
+            if (!reason) {
+                messageDiv.innerHTML = '<div style="color: red; padding: 10px; background: #ffebee; border-radius: 5px;">Please select a reason</div>';
+                return;
+            }
+            
+            try {
+                const payload = {
+                    building1_id: parseInt(from),
+                    building2_id: parseInt(to),
+                    reason: reason,
+                    blocked_by: handlerName,
+                    expected_unblock: expectedUnblock || new Date(Date.now() + 24*60*60*1000).toISOString(),
+                    notes: notes
+                };
+                
+                const response = await fetch(`${API_BASE_URL}/admin/block-pathway`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    messageDiv.innerHTML = `<div style="color: white; padding: 15px; background: #27ae60; border-radius: 5px;"><i class="fas fa-check-circle"></i> Pathway blocked successfully! Users will see updated routes.</div>`;
+                    
+                    // Clear form
+                    document.getElementById('fromBuilding').value = '';
+                    document.getElementById('toBuilding').value = '';
+                    document.getElementById('reason').value = '';
+                    document.getElementById('expectedUnblock').value = '';
+                    document.getElementById('notes').value = '';
+                    
+                    // Reload data
+                    setTimeout(() => {
+                        loadCampusStatus();
+                        loadBlockedPathways();
+                        messageDiv.innerHTML = '';
+                    }, 1500);
+                } else {
+                    messageDiv.innerHTML = `<div style="color: red; padding: 10px; background: #ffebee; border-radius: 5px;">Error: ${data.message || 'Failed to block pathway'}</div>`;
+                }
+            } catch (error) {
+                messageDiv.innerHTML = `<div style="color: red; padding: 10px; background: #ffebee; border-radius: 5px;">Error: ${error.message}</div>`;
+            }
+        }
+        
+        // Unblock pathway
+        async function unblockPathway(pathwayId) {
+            if (!confirm('Are you sure you want to unblock this pathway?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/admin/unblock-pathway`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ pathway_id: pathwayId })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    // Reload data
+                    loadCampusStatus();
+                    loadBlockedPathways();
+                } else {
+                    alert(`Error: ${data.message || 'Failed to unblock pathway'}`);
+                }
+            } catch (error) {
+                alert(`Error: ${error.message}`);
+            }
+        }
+        
+        // Allow Enter key to submit login
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('loginPassword').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    authenticate();
+                }
+            });
+            
+            // Check authentication on load
+            checkAuthOnLoad();
+            
+            // Only load data if already authenticated
+            if (localStorage.getItem('adminLoggedIn') === 'true') {
+                updateUserDisplay();
+                loadBuildings();
+                loadCampusStatus();
+                loadBlockedPathways();
+                
+                // Refresh data every 10 seconds
+                setInterval(() => {
+                    loadCampusStatus();
+                    loadBlockedPathways();
+                }, 10000);
+            }
+        });
+    </script>
+</body>
+</html>
