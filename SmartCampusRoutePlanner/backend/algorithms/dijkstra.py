@@ -100,8 +100,9 @@ class DijkstraRoutePlanner:
         self.distance = {}
         self.parent = {}
         self.visited = set()
+        self.exploration_order = []  # Track the order nodes are explored
     
-    def find_shortest_path(self, source_id: int, dest_id: int) -> Tuple[float, List[int]]:
+    def find_shortest_path(self, source_id: int, dest_id: int) -> Tuple[float, List[int], int, List[int]]:
         """
         Find shortest path from source building to destination building
         
@@ -113,8 +114,8 @@ class DijkstraRoutePlanner:
             dest_id: ID of destination building
         
         Returns:
-            Tuple of (shortest_distance_in_meters, path_as_list_of_building_ids)
-            Returns (inf, []) if no path exists
+            Tuple of (shortest_distance_in_meters, path_as_list_of_building_ids, nodes_explored_count, exploration_order)
+            Returns (inf, [], 0, []) if no path exists
         
         Raises:
             ValueError: If source or destination building doesn't exist
@@ -136,7 +137,7 @@ class DijkstraRoutePlanner:
         
         # Optimization: source == destination
         if source_id == dest_id:
-            return 0.0, [source_id]
+            return 0.0, [source_id], 1, [source_id]
         
         # =====================================================================
         # STEP 1: INITIALIZATION
@@ -152,6 +153,7 @@ class DijkstraRoutePlanner:
         
         # Track visited vertices (greedy pruning)
         self.visited = set()
+        self.exploration_order = []  # Track exploration order
         
         # Priority queue: heap of (distance, building_id) tuples
         # Min-heap automatically gives us the closest unvisited vertex
@@ -171,10 +173,11 @@ class DijkstraRoutePlanner:
                 continue
             
             self.visited.add(current_id)
+            self.exploration_order.append(current_id)  # Record exploration order
             
             # Optimization: Early termination if destination reached
             if current_id == dest_id:
-                return self.distance[dest_id], self._reconstruct_path(dest_id)
+                return self.distance[dest_id], self._reconstruct_path(dest_id), len(self.visited), self.exploration_order
             
             # =====================================================================
             # STEP 3: EDGE RELAXATION
@@ -203,7 +206,7 @@ class DijkstraRoutePlanner:
                     heapq.heappush(pq, (new_distance, neighbor_id))
         
         # No path found from source to destination
-        return float('inf'), []
+        return float('inf'), [], len(self.visited), self.exploration_order
     
     def find_all_shortest_paths(self, source_id: int) -> Dict[int, Tuple[float, List[int]]]:
         """

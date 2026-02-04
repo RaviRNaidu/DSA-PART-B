@@ -2,13 +2,14 @@
 # Install with: pip install -r requirements.txt
 
 # Web Framework (choose one)
-flask==2.3.0           # Lightweight web framework for REST API
+flask                  # Lightweight web framework for REST API (latest compatible)
+flask-cors==3.0.10     # CORS support for Flask
 # OR
 # fastapi==0.104.0      # Modern async web framework
 # uvicorn==0.24.0       # ASGI server for FastAPI
 
 # Data & Serialization
-json                   # Built-in: JSON handling for campus data
+ # json is built-in in Python; no package needed
 
 # Testing
 pytest==7.4.0          # Testing framework
@@ -18,10 +19,11 @@ pytest-cov==4.1.0      # Code coverage reporting
 python-dotenv==1.0.0   # Environment variables management
 
 # Optional: Visualization & Analysis
-matplotlib==3.7.0      # Plotting (for performance analysis graphs)
-numpy==1.24.0          # Numerical computations
-pandas==2.0.0          # Data analysis
+# Use latest compatible versions to avoid wheel build issues on Windows/Python 3.14
+matplotlib             # Plotting (for performance analysis graphs)
+numpy                  # Numerical computations
+pandas                 # Data analysis
 
 # Code Quality
 pylint==2.17.0         # Code analysis
-black==23.0.0          # Code formatter
+black                  # Code formatter

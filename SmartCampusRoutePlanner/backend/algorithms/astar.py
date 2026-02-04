@@ -144,6 +144,7 @@ class AStarRoutePlanner:
         self.heuristic_cost = {}
         self.f_score = {}
         self.visited = set()
+        self.exploration_order = []  # Track the order nodes are explored
     
     def _manhattan_distance(self, from_id: int, to_id: int) -> float:
         """
@@ -181,7 +182,7 @@ class AStarRoutePlanner:
         
         return manhattan
     
-    def find_shortest_path(self, source_id: int, dest_id: int) -> Tuple[float, List[int]]:
+    def find_shortest_path(self, source_id: int, dest_id: int) -> Tuple[float, List[int], int, List[int]]:
         """
         Find shortest path from source to destination using A* algorithm
         
@@ -198,8 +199,8 @@ class AStarRoutePlanner:
             dest_id: ID of destination building
         
         Returns:
-            Tuple of (shortest_distance_in_meters, path_as_list_of_building_ids)
-            Returns (inf, []) if no path exists
+            Tuple of (shortest_distance_in_meters, path_as_list_of_building_ids, nodes_explored_count, exploration_order)
+            Returns (inf, [], 0, []) if no path exists
         
         Raises:
             ValueError: If source or destination building doesn't exist
@@ -222,7 +223,7 @@ class AStarRoutePlanner:
         
         # Optimization: source == destination
         if source_id == dest_id:
-            return 0.0, [source_id]
+            return 0.0, [source_id], 1, [source_id]
         
         # =====================================================================
         # STEP 1: INITIALIZATION
@@ -249,6 +250,7 @@ class AStarRoutePlanner:
         
         # Track visited vertices
         self.visited = set()
+        self.exploration_order = []  # Track exploration order
         
         # Priority queue: (f_score, building_id)
         # Min-heap expands node with lowest f(n) = g(n) + h(n)
@@ -269,10 +271,11 @@ class AStarRoutePlanner:
                 continue
             
             self.visited.add(current_id)
+            self.exploration_order.append(current_id)  # Record exploration order
             
             # Early termination if destination reached
             if current_id == dest_id:
-                return self.distance[dest_id], self._reconstruct_path(dest_id)
+                return self.distance[dest_id], self._reconstruct_path(dest_id), len(self.visited), self.exploration_order
             
             # =====================================================================
             # STEP 3: EDGE RELAXATION WITH HEURISTIC GUIDANCE
@@ -310,7 +313,7 @@ class AStarRoutePlanner:
                     )
         
         # No path found
-        return float('inf'), []
+        return float('inf'), [], len(self.visited), self.exploration_order
     
     def find_shortest_path_verbose(self, source_id: int, dest_id: int) -> Tuple[float, List[int]]:
         """

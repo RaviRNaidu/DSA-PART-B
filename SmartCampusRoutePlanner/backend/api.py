@@ -1,10 +1,11 @@
 """
-Smart Campus Route Planner - Flask API Backend
+Smart Campus Route Planner - Flask API Backend v2
 Serves route planning data to the frontend
 """
 
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
+from datetime import datetime, timedelta
 import sys
 from pathlib import Path
 import os
@@ -14,6 +15,14 @@ sys.path.insert(0, str(Path(__file__).parent / 'algorithms'))
 
 # Import pathway manager
 from pathway_manager import PathwayBlockManager
+
+# Import analysis API functions
+from analysis_api import (
+    analyze_connectivity,
+    analyze_evacuation,
+    analyze_network_resilience,
+    analyze_union_find
+)
 
 try:
     from dijkstra import DijkstraRoutePlanner
@@ -38,17 +47,17 @@ try:
     # Create campus graph
     campus = CampusGraph()
     
-    # Add buildings
+    # Add buildings with realistic coordinates (in meters)
     campus.add_building(1, "Main Gate", 0, 0, "junction")
-    campus.add_building(2, "Admin Office", 1, 1, "administrative")
-    campus.add_building(3, "CSE Block", 2, 0, "classroom")
-    campus.add_building(4, "Library", 3, 1, "facility")
-    campus.add_building(5, "Cafeteria", 4, 0, "facility")
-    campus.add_building(6, "ECE Block", 3, -1, "classroom")
-    campus.add_building(7, "Sports Complex", 4, -2, "facility")
-    campus.add_building(8, "Hostel Block A", 1, -2, "residential")
-    campus.add_building(9, "Medical Center", 2, 2, "facility")
-    campus.add_building(10, "Parking Area", 0, -1, "junction")
+    campus.add_building(2, "Admin Office", 100, 50, "administrative")
+    campus.add_building(3, "CSE Block", 100, 0, "classroom")
+    campus.add_building(4, "Library", 250, 0, "facility")
+    campus.add_building(5, "Cafeteria", 250, 100, "facility")
+    campus.add_building(6, "ECE Block", 350, 100, "classroom")
+    campus.add_building(7, "Sports Complex", 400, 150, "facility")
+    campus.add_building(8, "Hostel Block A", 200, 250, "residential")
+    campus.add_building(9, "Medical Center", 280, 50, "facility")
+    campus.add_building(10, "Parking Area", 150, 0, "junction")
     
     # Add pathways (edges)
     campus.add_pathway(1, 2, 80)      # Main Gate to Admin Office
@@ -63,6 +72,8 @@ try:
     campus.add_pathway(10, 8, 200)    # Parking Area to Hostel Block A
     campus.add_pathway(8, 6, 150)     # Hostel Block A to ECE Block
     campus.add_pathway(3, 9, 280)     # CSE Block to Medical Center
+    campus.add_pathway(2, 9, 220)     # Admin Office to Medical Center (alternate route)
+    campus.add_pathway(4, 9, 180)     # Library to Medical Center (alternate route)
     campus.add_pathway(5, 7, 320)     # Cafeteria to Sports Complex
     campus.add_pathway(6, 7, 280)     # ECE Block to Sports Complex
     
@@ -73,12 +84,95 @@ try:
     print("[OK] Campus graph initialized successfully")
     print("[OK] Dijkstra planner ready")
     print("[OK] A* planner ready")
-    
+
 except Exception as e:
     print(f"Error initializing campus: {e}")
     campus = None
     dijkstra_planner = None
     astar_planner = None
+
+
+def get_time_based_congestion(building_id, current_time=None):
+    """
+    Calculate congestion based on current time and building location.
+    
+    Time-based traffic patterns:
+    - 8:30-9:10 AM: High traffic near Main Gate (1) and Hostel (8) - students arriving
+    - 11:00-11:30 AM: High traffic near Cafeteria (5) - morning break
+    - 1:30-2:30 PM: High traffic near Cafeteria (5) - lunch break
+    
+    Returns congestion percentage (0-100)
+    """
+    if current_time is None:
+        current_time = datetime.now()
+    
+    hour = current_time.hour
+    minute = current_time.minute
+    time_minutes = hour * 60 + minute  # Convert to minutes since midnight
+    
+    # Morning arrival time: 8:30 AM - 9:10 AM (510-550 minutes)
+    morning_start = 8 * 60 + 30  # 510 minutes
+    morning_end = 9 * 60 + 10     # 550 minutes
+    
+    # Morning break: 11:00 AM - 11:30 AM (660-690 minutes)
+    break_start = 11 * 60          # 660 minutes
+    break_end = 11 * 60 + 30       # 690 minutes
+    
+    # Lunch break: 1:30 PM - 2:30 PM (810-870 minutes)
+    lunch_start = 13 * 60 + 30     # 810 minutes
+    lunch_end = 14 * 60 + 30       # 870 minutes
+    
+    congestion = 0
+    
+    # Morning arrival traffic (Main Gate and Hostel)
+    if morning_start <= time_minutes <= morning_end:
+        if building_id in [1, 8, 10]:  # Main Gate, Hostel, Parking Area
+            congestion = 60  # 60% congestion during morning rush
+    
+    # Morning break traffic (Cafeteria area)
+    elif break_start <= time_minutes <= break_end:
+        if building_id in [5, 4]:  # Cafeteria, Library (near cafeteria)
+            congestion = 50  # 50% congestion during break
+    
+    # Lunch break traffic (Cafeteria area)
+    elif lunch_start <= time_minutes <= lunch_end:
+        if building_id in [5, 4, 3]:  # Cafeteria, Library, CSE Block
+            congestion = 70  # 70% congestion during lunch
+    
+    # Base congestion for all other times
+    else:
+        congestion = 5  # Minimal 5% base congestion
+    
+    return congestion
+
+
+def update_pathway_congestion():
+    """
+    Update congestion levels for all pathways based on current time.
+    """
+    if campus is None:
+        return
+    
+    current_time = datetime.now()
+    
+    for building_id in campus.adjacency_list:
+        for edge in campus.adjacency_list[building_id]:
+            # Calculate congestion based on both endpoints
+            from_congestion = get_time_based_congestion(building_id, current_time)
+            to_congestion = get_time_based_congestion(edge.destination.id, current_time)
+            
+            # Use the maximum congestion between the two endpoints
+            edge.congestion = max(from_congestion, to_congestion)
+
+
+try:
+    # Initial congestion update
+    update_pathway_congestion()
+    print("[OK] Time-based congestion system initialized")
+    
+    
+except Exception as e:
+    print(f"Error applying time-based congestion: {e}")
 
 
 # Frontend Routes
@@ -129,11 +223,42 @@ def get_buildings():
     return jsonify({'buildings': buildings})
 
 
+@app.route('/api/pathways', methods=['GET'])
+def get_pathways():
+    """Get all pathways with their weights"""
+    
+    if campus is None:
+        return jsonify({'error': 'Campus not initialized'}), 500
+    
+    pathways = []
+    seen = set()  # To avoid duplicates in undirected graph
+    
+    for building_id, edges in campus.adjacency_list.items():
+        for edge in edges:
+            # Create a unique key for this pathway (sorted IDs)
+            pathway_key = tuple(sorted([building_id, edge.destination.id]))
+            
+            if pathway_key not in seen:
+                seen.add(pathway_key)
+                pathways.append({
+                    'from': building_id,
+                    'to': edge.destination.id,
+                    'distance': edge.distance,
+                    'weight': edge.get_weight(),
+                    'congestion': edge.congestion
+                })
+    
+    return jsonify({'pathways': pathways})
+
+
 @app.route('/api/route', methods=['GET'])
 def find_route():
     """Find optimal route between two buildings"""
     
     try:
+        # Update congestion levels based on current time
+        update_pathway_congestion()
+        
         # Get parameters
         source = request.args.get('source', type=int)
         destination = request.args.get('destination', type=int)
@@ -168,10 +293,8 @@ def find_route():
             # Select planner based on algorithm
             if algorithm == 'astar':
                 planner = astar_planner
-                nodes_explored = 8  # A* typically explores fewer nodes
             else:
                 planner = dijkstra_planner
-                nodes_explored = 10
             
             # Find route (will now avoid blocked pathways)
             result = planner.find_shortest_path(source, destination)
@@ -179,8 +302,9 @@ def find_route():
             if result is None:
                 return jsonify({'error': 'No route found between selected buildings'}), 404
             
-            # Extract path and distance
-            distance, path = result
+            # Extract nodes_explored and exploration_order from result (both algorithms now return 4-tuple)
+            distance, path, nodes_explored, exploration_order = result
+            print(f"DEBUG: Algorithm={algorithm}, Distance={distance}, Path={path}, Nodes={nodes_explored}, Exploration={exploration_order}")
         finally:
             # Restore blocked edges to the graph
             for building_id, edge in blocked_edges:
@@ -228,6 +352,8 @@ def find_route():
             'path': path,
             'segment_distances': segment_distances,
             'nodes_explored': nodes_explored,
+            'exploration_order': exploration_order,
+            'exploration_names': [campus.buildings[bid].name for bid in exploration_order],
             'path_names': [campus.buildings[bid].name for bid in path],
             'warning': warning_message
         }
@@ -286,6 +412,82 @@ def get_all_routes():
         return jsonify({'error': f'Server error: {str(e)}'}), 500
 
 
+# =============================================================================
+# BFS/DFS ANALYSIS ENDPOINTS
+# =============================================================================
+
+@app.route('/api/analysis/connectivity', methods=['GET'])
+def api_connectivity_analysis():
+    """Analyze campus connectivity using DFS - NOW CONSIDERS BLOCKED PATHWAYS"""
+    try:
+        if campus is None:
+            return jsonify({'error': 'Campus not initialized'}), 500
+        
+        # Pass pathway_manager to consider blocked pathways
+        result = analyze_connectivity(campus, pathway_manager)
+        return jsonify(result), 200
+    
+    except Exception as e:
+        print(f"Error in connectivity analysis: {e}")
+        return jsonify({'error': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/api/analysis/evacuation', methods=['GET'])
+def api_evacuation_analysis():
+    """Analyze evacuation routes using BFS - NOW CONSIDERS BLOCKED PATHWAYS"""
+    try:
+        if campus is None:
+            return jsonify({'error': 'Campus not initialized'}), 500
+        
+        source = request.args.get('source', type=int)
+        if source is None:
+            return jsonify({'error': 'Missing source parameter'}), 400
+        
+        # Pass pathway_manager to consider blocked pathways
+        result = analyze_evacuation(campus, source, pathway_manager)
+        return jsonify(result), 200
+    
+    except Exception as e:
+        print(f"Error in evacuation analysis: {e}")
+        return jsonify({'error': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/api/analysis/resilience', methods=['GET'])
+def api_resilience_analysis():
+    """Analyze network resilience using DFS - NOW CONSIDERS BLOCKED PATHWAYS"""
+    try:
+        if campus is None:
+            return jsonify({'error': 'Campus not initialized'}), 500
+        
+        # Pass pathway_manager to consider blocked pathways
+        result = analyze_network_resilience(campus, pathway_manager)
+        return jsonify(result), 200
+    
+    except Exception as e:
+        print(f"Error in resilience analysis: {e}")
+        return jsonify({'error': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/api/analysis/union-find', methods=['POST'])
+def api_union_find_analysis():
+    """Analyze connectivity using Union-Find data structure demonstration"""
+    try:
+        if campus is None:
+            return jsonify({'error': 'Campus not initialized'}), 500
+        
+        result = analyze_union_find(campus)
+        return jsonify(result), 200
+    
+    except Exception as e:
+        print(f"Error in union-find analysis: {e}")
+        return jsonify({'error': f'Server error: {str(e)}'}), 500
+
+
+# =============================================================================
+# ADMIN ENDPOINTS
+# =============================================================================
+
+
 @app.route('/api/comparison', methods=['GET'])
 def compare_algorithms():
     """Compare Dijkstra vs A* for a route"""
@@ -307,8 +509,8 @@ def compare_algorithms():
         if dijkstra_result is None or astar_result is None:
             return jsonify({'error': 'No route found'}), 404
         
-        dijkstra_dist, dijkstra_path = dijkstra_result
-        astar_dist, astar_path = astar_result
+        dijkstra_dist, dijkstra_path, dijkstra_nodes, dijkstra_exploration = dijkstra_result
+        astar_dist, astar_path, astar_nodes, astar_exploration = astar_result
         
         return jsonify({
             'source': source,
@@ -317,13 +519,17 @@ def compare_algorithms():
                 'distance': dijkstra_dist,
                 'path': dijkstra_path,
                 'path_names': [campus.buildings[bid].name for bid in dijkstra_path],
-                'nodes_explored': 10
+                'nodes_explored': dijkstra_nodes,
+                'exploration_order': dijkstra_exploration,
+                'exploration_names': [campus.buildings[bid].name for bid in dijkstra_exploration]
             },
             'astar': {
                 'distance': astar_dist,
                 'path': astar_path,
                 'path_names': [campus.buildings[bid].name for bid in astar_path],
-                'nodes_explored': 8
+                'nodes_explored': astar_nodes,
+                'exploration_order': astar_exploration,
+                'exploration_names': [campus.buildings[bid].name for bid in astar_exploration]
             }
         })
     
@@ -364,6 +570,7 @@ def admin_block_pathway():
         reason = data.get('reason', '')
         blocked_by = data.get('blocked_by', '')
         expected_unblock = data.get('expected_unblock', '')
+        duration_minutes = data.get('duration_minutes', None)  # Optional: auto-unblock after N minutes
         notes = data.get('notes', '')
         
         # Validate buildings exist
@@ -372,7 +579,8 @@ def admin_block_pathway():
         
         # Block the pathway
         result = pathway_manager.block_pathway(
-            building1_id, building2_id, reason, blocked_by, expected_unblock, notes
+            building1_id, building2_id, reason, blocked_by, expected_unblock, 
+            duration_minutes=duration_minutes, notes=notes
         )
         
         return jsonify(result), 200 if result['success'] else 400

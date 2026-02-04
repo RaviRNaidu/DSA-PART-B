@@ -22,7 +22,8 @@ class BlockedPathway:
     reason: str  # "Construction", "Maintenance", "Emergency", etc.
     blocked_by: str  # Campus handler name
     blocked_at: str  # ISO timestamp
-    expected_unblock: str  # Expected date/time
+    expected_unblock: str  # Expected date/time or duration in minutes
+    unblock_time: str = None  # Actual timestamp when pathway should auto-unblock
     notes: str = ""
 
 
@@ -80,7 +81,7 @@ class PathwayBlockManager:
     
     def block_pathway(self, building1_id: int, building2_id: int, 
                      reason: str, blocked_by: str, expected_unblock: str,
-                     notes: str = "") -> Dict:
+                     duration_minutes: int = None, notes: str = "") -> Dict:
         """
         Block a pathway due to construction/maintenance.
         
@@ -89,12 +90,15 @@ class PathwayBlockManager:
             building2_id: Second building ID
             reason: Reason for blocking ("Construction", "Maintenance", etc.)
             blocked_by: Name of campus handler blocking it
-            expected_unblock: Expected date/time when unblocked
+            expected_unblock: Expected date/time when unblocked (for display)
+            duration_minutes: Auto-unblock after this many minutes (optional)
             notes: Additional notes
             
         Returns:
             Response dictionary with status
         """
+        from datetime import datetime, timedelta
+        
         pathway_id = self._normalize_pathway(building1_id, building2_id)
         
         if pathway_id in self.blocked_pathways:
@@ -103,6 +107,11 @@ class PathwayBlockManager:
                 'message': f'Pathway {pathway_id} is already blocked',
                 'pathway_id': pathway_id
             }
+        
+        # Calculate auto-unblock time if duration is specified
+        unblock_time = None
+        if duration_minutes:
+            unblock_time = (datetime.now() + timedelta(minutes=duration_minutes)).isoformat()
         
         # Create new blocked pathway record
         blocked = BlockedPathway(
@@ -113,6 +122,7 @@ class PathwayBlockManager:
             blocked_by=blocked_by,
             blocked_at=datetime.now().isoformat(),
             expected_unblock=expected_unblock,
+            unblock_time=unblock_time,
             notes=notes
         )
         
@@ -163,10 +173,14 @@ class PathwayBlockManager:
     def get_all_blocked_pathways(self) -> Dict:
         """
         Get all currently blocked pathways.
+        Auto-unblocks any pathways that have exceeded their duration.
         
         Returns:
             Dictionary of all blocked pathways
         """
+        # Check for auto-unblocks first
+        self.check_auto_unblocks()
+        
         return {
             pathway_id: asdict(pathway)
             for pathway_id, pathway in self.blocked_pathways.items()
@@ -175,6 +189,7 @@ class PathwayBlockManager:
     def is_pathway_blocked(self, building1_id: int, building2_id: int) -> bool:
         """
         Check if a pathway is blocked.
+        Auto-unblocks expired pathways before checking.
         
         Args:
             building1_id: First building ID
@@ -183,8 +198,38 @@ class PathwayBlockManager:
         Returns:
             True if pathway is blocked, False otherwise
         """
+        # Check for auto-unblocks first
+        self.check_auto_unblocks()
+        
         pathway_id = self._normalize_pathway(building1_id, building2_id)
         return pathway_id in self.blocked_pathways
+    
+    def check_auto_unblocks(self):
+        """
+        Check for pathways that should be auto-unblocked based on their unblock_time.
+        Automatically unblocks expired pathways.
+        """
+        from datetime import datetime
+        
+        current_time = datetime.now()
+        pathways_to_unblock = []
+        
+        for pathway_id, blocked_pathway in self.blocked_pathways.items():
+            if blocked_pathway.unblock_time:
+                try:
+                    unblock_time = datetime.fromisoformat(blocked_pathway.unblock_time)
+                    if current_time >= unblock_time:
+                        pathways_to_unblock.append(pathway_id)
+                        print(f"[AUTO-UNBLOCK] Pathway {pathway_id} auto-unblocked (time expired)")
+                except Exception as e:
+                    print(f"[ERROR] Failed to parse unblock_time for pathway {pathway_id}: {e}")
+        
+        # Unblock expired pathways
+        for pathway_id in pathways_to_unblock:
+            self.blocked_pathways.pop(pathway_id)
+        
+        if pathways_to_unblock:
+            self._save_blocked_pathways()
     
     def get_blocked_pathway_info(self, building1_id: int, building2_id: int) -> Dict:
         """

@@ -1,1 +1,24 @@
-{}
+{
+  "3-9": {
+    "pathway_id": "3-9",
+    "building1_id": 3,
+    "building2_id": 9,
+    "reason": "Event",
+    "blocked_by": "admin",
+    "blocked_at": "2026-01-31T00:37:25.636081",
+    "expected_unblock": "2026-01-31T19:07:25.036Z",
+    "unblock_time": null,
+    "notes": ""
+  },
+  "4-9": {
+    "pathway_id": "4-9",
+    "building1_id": 4,
+    "building2_id": 9,
+    "reason": "Emergency",
+    "blocked_by": "admin",
+    "blocked_at": "2026-01-31T00:40:33.517192",
+    "expected_unblock": "2026-01-31T19:10:33.164Z",
+    "unblock_time": null,
+    "notes": ""
+  }
+}
