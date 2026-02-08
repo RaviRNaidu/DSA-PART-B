@@ -355,11 +355,12 @@ def analyze_union_find(campus: CampusGraph) -> Dict[str, Any]:
     Shows how Union-Find efficiently tracks which buildings are connected
     through a series of pathway additions.
     """
+    # NOTE: UnionFind uses 1-based indexing (1 to n), not 0-based!
     uf = UnionFind(len(campus.buildings))
     
-    # Create mapping between building IDs and Union-Find indices
+    # Create mapping between building IDs and Union-Find indices (1-based)
     building_ids = sorted(campus.buildings.keys())
-    id_to_index = {building_id: i for i, building_id in enumerate(building_ids)}
+    id_to_index = {building_id: i + 1 for i, building_id in enumerate(building_ids)}
     
     # Track pathway addition sequence
     pathway_additions = []
@@ -409,10 +410,11 @@ def analyze_union_find(campus: CampusGraph) -> Dict[str, Any]:
                 
                 step += 1
     
-    # Find final components
+    # Find final components using correct 1-based indexing
     component_map = {}
-    for i, building_id in enumerate(building_ids):
-        root = uf.find(i)
+    for building_id in building_ids:
+        idx = id_to_index[building_id]  # Get 1-based index
+        root = uf.find(idx)
         if root not in component_map:
             component_map[root] = []
         component_map[root].append(campus.get_building(building_id).name)

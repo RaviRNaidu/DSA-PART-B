@@ -277,6 +277,7 @@ def find_route():
         
         # Temporarily remove blocked pathways from the graph
         blocked_edges = []
+        blocked_pathways_set = set()  # Track unique pathways (not both directions)
         try:
             # Store and remove blocked edges
             for building_id in list(campus.adjacency_list.keys()):
@@ -285,6 +286,9 @@ def find_route():
                     if pathway_manager.is_pathway_blocked(building_id, edge.destination.id):
                         edges_to_remove.append(edge)
                         blocked_edges.append((building_id, edge))
+                        # Track unique pathway (canonical form: smaller ID first)
+                        pathway_tuple = tuple(sorted([building_id, edge.destination.id]))
+                        blocked_pathways_set.add(pathway_tuple)
                 
                 # Remove blocked edges
                 for edge in edges_to_remove:
@@ -338,9 +342,9 @@ def find_route():
         
         # Determine warning message based on blocked pathways
         warning_message = None
-        if len(blocked_edges) > 0:
+        if len(blocked_pathways_set) > 0:
             # Some pathways were blocked, so route was automatically adjusted
-            warning_message = f'Route adjusted: {len(blocked_edges)} pathway(s) blocked due to construction/maintenance'
+            warning_message = f'Route adjusted: {len(blocked_pathways_set)} pathway(s) blocked due to construction/maintenance'
         
         # Prepare response
         response = {

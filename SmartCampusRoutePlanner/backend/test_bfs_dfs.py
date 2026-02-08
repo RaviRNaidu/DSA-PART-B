@@ -6,10 +6,28 @@ BFS & DFS TEST SCRIPT - CAMPUS TRAVERSAL DEMONSTRATIONS
 This script demonstrates practical use cases for BFS and DFS algorithms
 in campus network management, including:
 
-✓ Connectivity verification
-✓ Evacuation planning
-✓ Critical infrastructure identification
-✓ Network resilience analysis
+✓ Connectivity verification (is campus fully connected?)
+✓ Evacuation planning (staged evacuation by distance)
+✓ Critical infrastructure identification (which buildings are bottlenecks?)
+✓ Network resilience analysis (how robust is the network?)
+
+WHY BOTH BFS AND DFS?
+─────────────────────
+• BFS explores LAYER BY LAYER - good for:
+  - Shortest path (unweighted)
+  - Evacuation planning (closest buildings first)
+  - Distance-based analysis
+
+• DFS explores DEPTH-FIRST - good for:
+  - Connectivity checking (reaches all nodes)
+  - Finding articulation points (critical buildings)
+  - Cycle detection
+  - Memory efficiency
+
+IMPORTANT: Both algorithms visit ALL reachable nodes!
+The difference is ORDER, not completeness.
+
+For connectivity/resilience checking, both work equally well!
 
 ================================================================================
 """
