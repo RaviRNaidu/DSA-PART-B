@@ -1,23 +1,23 @@
 {
-  "3-9": {
-    "pathway_id": "3-9",
+  "5-8": {
+    "pathway_id": "5-8",
+    "building1_id": 5,
+    "building2_id": 8,
+    "reason": "Construction",
+    "blocked_by": "admin",
+    "blocked_at": "2026-02-08T23:19:41.940133",
+    "expected_unblock": "2 hours",
+    "unblock_time": null,
+    "notes": "Testing blocked pathway"
+  },
+  "3-6": {
+    "pathway_id": "3-6",
     "building1_id": 3,
-    "building2_id": 9,
+    "building2_id": 6,
     "reason": "Event",
     "blocked_by": "admin",
-    "blocked_at": "2026-01-31T00:37:25.636081",
-    "expected_unblock": "2026-01-31T19:07:25.036Z",
-    "unblock_time": null,
-    "notes": ""
-  },
-  "4-9": {
-    "pathway_id": "4-9",
-    "building1_id": 4,
-    "building2_id": 9,
-    "reason": "Emergency",
-    "blocked_by": "admin",
-    "blocked_at": "2026-01-31T00:40:33.517192",
-    "expected_unblock": "2026-01-31T19:10:33.164Z",
+    "blocked_at": "2026-02-08T23:52:16.486598",
+    "expected_unblock": "2026-02-09T18:22:16.125Z",
     "unblock_time": null,
     "notes": ""
   }

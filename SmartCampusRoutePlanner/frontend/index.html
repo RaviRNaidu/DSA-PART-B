@@ -143,6 +143,32 @@
                     </div>
                 </div>
                 
+                <!-- Traffic Simulation Card -->
+                <div class="card shadow-lg info-card mt-3">
+                    <div class="card-header bg-warning text-dark">
+                        <h6 class="mb-0"><i class="fas fa-traffic-light"></i> Traffic Simulation</h6>
+                    </div>
+                    <div class="card-body">
+                        <p class="small text-muted mb-3">Simulate different times to see traffic patterns:</p>
+                        <div class="mb-3">
+                            <label for="timeSelect" class="form-label small"><i class="fas fa-clock"></i> Time of Day:</label>
+                            <select class="form-select form-select-sm" id="timeSelect">
+                                <option value="08:30">8:30 AM - Morning Rush</option>
+                                <option value="11:00">11:00 AM - Break Time</option>
+                                <option value="14:00" selected>2:00 PM - Lunch Peak</option>
+                                <option value="09:30">9:30 AM - Normal</option>
+                                <option value="20:00">8:00 PM - Off Peak</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-sm btn-warning w-100" id="simulateTrafficBtn">
+                            <i class="fas fa-play"></i> Apply Traffic Simulation
+                        </button>
+                        <div id="trafficStatus" class="mt-2 small text-center text-muted">
+                            <i class="fas fa-info-circle"></i> Red lines = High traffic (>40%)
+                        </div>
+                    </div>
+                </div>
+                
                 <!-- Advanced Analysis Card -->
                 <div class="card shadow-lg info-card mt-3">
                     <div class="card-header bg-dark text-white">
@@ -154,7 +180,7 @@
                             <button class="btn btn-sm btn-outline-primary" id="connectivityBtn" title="Uses DFS to analyze campus connectivity">
                                 <i class="fas fa-project-diagram"></i> Connectivity Analysis
                             </button>
-                            <button class="btn btn-sm btn-outline-warning" id="evacuationBtn" title="Uses BFS for evacuation planning">
+                            <button class="btn btn-sm btn-outline-warning" id="evacuationBtn" title="Uses BFS to find evacuation route from your location to Main Gate">
                                 <i class="fas fa-person-running"></i> Evacuation Planning
                             </button>
                             <button class="btn btn-sm btn-outline-danger" id="resilienceBtn" title="Uses DFS to assess network resilience">
@@ -361,6 +387,12 @@
                                         <stop offset="0%" style="stop-color:#ff6b6b;stop-opacity:0.7" />
                                         <stop offset="100%" style="stop-color:#ff5252;stop-opacity:0.7" />
                                     </linearGradient>
+                                    <!-- Campus Ground Gradient -->
+                                    <linearGradient id="campusGround" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" style="stop-color:#e8f5e9;stop-opacity:1" />
+                                        <stop offset="50%" style="stop-color:#f1f8e9;stop-opacity:1" />
+                                        <stop offset="100%" style="stop-color:#e8f5e9;stop-opacity:1" />
+                                    </linearGradient>
                                     <!-- Filters -->
                                     <filter id="shadowNode">
                                         <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.3" />
@@ -374,8 +406,8 @@
                                     </filter>
                                 </defs>
 
-                                <!-- Background -->
-                                <rect width="900" height="500" fill="#f5f5f5" rx="8"/>
+                                <!-- Background - Campus ground -->
+                                <rect width="900" height="500" fill="url(#campusGround)" rx="8"/>
 
                                 <!-- Edges (paths) will be drawn here -->
                                 <g id="edgesGroup"></g>

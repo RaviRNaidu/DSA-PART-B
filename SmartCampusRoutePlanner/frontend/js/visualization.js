@@ -120,22 +120,24 @@ class CampusGraphVisualizer {
         
         // Check if mouse is near any pathway
         this.hoveredPathway = null;
+        let minDistance = Infinity;
+        
         for (const pathway of this.pathways) {
             const fromBuilding = this.buildings.find(b => b.id === pathway.from);
             const toBuilding = this.buildings.find(b => b.id === pathway.to);
             
             if (fromBuilding && toBuilding) {
+                // Calculate distance from mouse to straight line
                 const dist = this.distanceToLine(
                     this.mousePos.x, this.mousePos.y,
                     fromBuilding.x, fromBuilding.y,
                     toBuilding.x, toBuilding.y
                 );
                 
-                if (dist < 15) { // 15 pixel threshold (increased for easier detection)
+                if (dist < 20 && dist < minDistance) { // 20 pixel threshold
+                    minDistance = dist;
                     this.hoveredPathway = pathway;
                     this.canvas.style.cursor = 'pointer';
-                    console.log('Hovering over pathway:', pathway.from, '→', pathway.to, 'distance:', dist);
-                    break;
                 }
             }
         }
@@ -146,62 +148,65 @@ class CampusGraphVisualizer {
     }
     
     distanceToLine(px, py, x1, y1, x2, y2) {
-        // Calculate distance from point (px, py) to line segment (x1, y1)-(x2, y2)
-        const A = px - x1;
-        const B = py - y1;
-        const C = x2 - x1;
-        const D = y2 - y1;
+        // Calculate distance from point to line segment
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lengthSquared = dx * dx + dy * dy;
         
-        const dot = A * C + B * D;
-        const lenSq = C * C + D * D;
-        let param = -1;
-        
-        if (lenSq !== 0) param = dot / lenSq;
-        
-        let xx, yy;
-        
-        if (param < 0) {
-            xx = x1;
-            yy = y1;
-        } else if (param > 1) {
-            xx = x2;
-            yy = y2;
-        } else {
-            xx = x1 + param * C;
-            yy = y1 + param * D;
+        if (lengthSquared === 0) {
+            return Math.sqrt((px - x1) ** 2 + (py - y1) ** 2);
         }
         
-        const dx = px - xx;
-        const dy = py - yy;
-        return Math.sqrt(dx * dx + dy * dy);
+        let t = ((px - x1) * dx + (py - y1) * dy) / lengthSquared;
+        t = Math.max(0, Math.min(1, t));
+        
+        const projX = x1 + t * dx;
+        const projY = y1 + t * dy;
+        
+        return Math.sqrt((px - projX) ** 2 + (py - projY) ** 2);
     }
     
     setupGraph(buildingsData) {
-        // Calculate positions for circular layout
-        const centerX = this.width / 2;
-        const centerY = this.height / 2;
-        const radius = Math.min(this.width, this.height) * 0.35;
+        // Realistic campus map layout
+        const w = this.width;
+        const h = this.height;
+        const margin = 80;
         
-        this.buildings = buildingsData.map((building, index) => {
-            const angle = (index / buildingsData.length) * Math.PI * 2 - Math.PI / 2;
+        // Define campus-like positions for each building
+        const positions = {
+            1: {x: margin, y: h/2, name: 'Main Gate'},              // Main Gate - left entrance
+            2: {x: w*0.25, y: h*0.3, name: 'Admin Office'},         // Admin - near entrance
+            3: {x: w*0.45, y: h*0.25, name: 'CSE Block'},           // CSE - academic area
+            4: {x: w*0.55, y: h*0.4, name: 'Library'},              // Library - central
+            5: {x: w*0.65, y: h*0.55, name: 'Cafeteria'},           // Cafeteria - central
+            6: {x: w*0.75, y: h*0.35, name: 'ECE Block'},           // ECE - academic area
+            7: {x: w*0.8, y: h*0.65, name: 'Sports Complex'},       // Sports - far right
+            8: {x: w*0.55, y: h*0.75, name: 'Hostel Block A'},      // Hostel - bottom
+            9: {x: w*0.35, y: h*0.65, name: 'Medical Center'},      // Medical - accessible
+            10: {x: w*0.2, y: h*0.75, name: 'Parking Area'}         // Parking - near entrance
+        };
+        
+        this.buildings = buildingsData.map((building) => {
+            const pos = positions[building.id] || {x: w/2, y: h/2};
             return {
                 id: building.id,
                 name: building.name,
                 type: building.type,
-                x: centerX + Math.cos(angle) * radius,
-                y: centerY + Math.sin(angle) * radius,
-                radius: 25,
+                x: Math.min(Math.max(pos.x, margin), w - margin),
+                y: Math.min(Math.max(pos.y, margin), h - margin),
+                radius: 28,
                 color: this.getColorByType(building.type)
             };
         });
         
-        // Define pathways (connections between buildings)
+        // Define pathways (connections between buildings) - 16 total
         this.pathways = [
             {from: 1, to: 2}, {from: 2, to: 3}, {from: 3, to: 4},
             {from: 4, to: 5}, {from: 5, to: 6}, {from: 1, to: 3},
             {from: 2, to: 4}, {from: 3, to: 6}, {from: 1, to: 10},
-            {from: 10, to: 8}, {from: 8, to: 6}, {from: 3, to: 9},
-            {from: 5, to: 7}, {from: 6, to: 7}
+            {from: 10, to: 8}, {from: 3, to: 9},
+            {from: 2, to: 9}, {from: 4, to: 9}, {from: 5, to: 7}, 
+            {from: 6, to: 7}, {from: 5, to: 8}
         ];
     }
     
@@ -226,6 +231,9 @@ class CampusGraphVisualizer {
         // Clear canvas
         this.ctx.clearRect(0, 0, this.width, this.height);
         
+        // Draw campus background
+        this.drawCampusBackground();
+        
         // Draw pathways
         this.drawPathways();
         
@@ -239,6 +247,30 @@ class CampusGraphVisualizer {
         
         // Draw legend
         this.drawLegend();
+    }
+    
+    drawCampusBackground() {
+        // Gradient background (grass/ground)
+        const gradient = this.ctx.createLinearGradient(0, 0, 0, this.height);
+        gradient.addColorStop(0, '#e8f5e9');     // Light green
+        gradient.addColorStop(0.5, '#f1f8e9');   // Light yellow-green
+        gradient.addColorStop(1, '#e8f5e9');     // Light green
+        
+        this.ctx.fillStyle = gradient;
+        this.ctx.fillRect(0, 0, this.width, this.height);
+        
+        // Add subtle texture patterns (grass patches)
+        this.ctx.globalAlpha = 0.03;
+        for (let i = 0; i < 50; i++) {
+            const x = Math.random() * this.width;
+            const y = Math.random() * this.height;
+            const size = Math.random() * 30 + 10;
+            this.ctx.fillStyle = '#4caf50';
+            this.ctx.beginPath();
+            this.ctx.arc(x, y, size, 0, Math.PI * 2);
+            this.ctx.fill();
+        }
+        this.ctx.globalAlpha = 1.0;
     }
     
     drawPathways() {
@@ -256,27 +288,83 @@ class CampusGraphVisualizer {
             // Animated pathway
             const pulse = Math.sin(this.animationFrame * 0.05) * 0.3 + 0.7;
             
+            // Calculate distance for X marks on blocked pathways
+            const dx = toBuilding.x - fromBuilding.x;
+            const dy = toBuilding.y - fromBuilding.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
             this.ctx.beginPath();
             this.ctx.moveTo(fromBuilding.x, fromBuilding.y);
             this.ctx.lineTo(toBuilding.x, toBuilding.y);
             
             if (isBlocked) {
-                // Blocked pathway: red dotted line
-                this.ctx.setLineDash([8, 8]);
-                this.ctx.strokeStyle = `rgba(255, 107, 107, ${pulse * 0.6})`;
-                this.ctx.lineWidth = isHovered ? 5 : 3;
+                // Blocked pathway: grey dotted line with warning pattern
+                this.ctx.setLineDash([10, 10]);
+                this.ctx.strokeStyle = 'rgba(158, 158, 158, 1)';
+                this.ctx.lineWidth = isHovered ? 7 : 5;
+                this.ctx.stroke();
+                
+                // Draw X marks on blocked pathway
+                if (!isHovered) {
+                    const numMarks = Math.floor(distance / 80);
+                    for (let i = 1; i <= numMarks; i++) {
+                        const t = i / (numMarks + 1);
+                        const x = fromBuilding.x + t * dx;
+                        const y = fromBuilding.y + t * dy;
+                        
+                        this.ctx.strokeStyle = 'rgba(158, 158, 158, 0.8)';
+                        this.ctx.lineWidth = 2;
+                        this.ctx.setLineDash([]);
+                        this.ctx.beginPath();
+                        this.ctx.moveTo(x - 6, y - 6);
+                        this.ctx.lineTo(x + 6, y + 6);
+                        this.ctx.moveTo(x + 6, y - 6);
+                        this.ctx.lineTo(x - 6, y + 6);
+                        this.ctx.stroke();
+                    }
+                }
             } else {
-                // Normal pathway: blue solid line
+                // Normal pathway: draw road-like appearance
                 this.ctx.setLineDash([]);
-                this.ctx.strokeStyle = `rgba(102, 126, 234, ${isHovered ? 0.8 : pulse * 0.3})`;
-                this.ctx.lineWidth = isHovered ? 4 : 2;
+                
+                // Draw outer border (road edge)
+                this.ctx.strokeStyle = `rgba(80, 90, 110, ${isHovered ? 0.5 : 0.25})`;
+                this.ctx.lineWidth = isHovered ? 10 : 7;
+                this.ctx.stroke();
+                
+                // Draw main pathway
+                const gradient = this.ctx.createLinearGradient(
+                    fromBuilding.x, fromBuilding.y,
+                    toBuilding.x, toBuilding.y
+                );
+                gradient.addColorStop(0, `rgba(102, 126, 234, ${isHovered ? 0.9 : pulse * 0.5})`);
+                gradient.addColorStop(0.5, `rgba(79, 172, 254, ${isHovered ? 0.8 : pulse * 0.4})`);
+                gradient.addColorStop(1, `rgba(102, 126, 234, ${isHovered ? 0.9 : pulse * 0.5})`);
+                
+                this.ctx.beginPath();
+                this.ctx.moveTo(fromBuilding.x, fromBuilding.y);
+                this.ctx.lineTo(toBuilding.x, toBuilding.y);
+                this.ctx.strokeStyle = gradient;
+                this.ctx.lineWidth = isHovered ? 6 : 4;
+                this.ctx.stroke();
+                
+                // Draw center line dashes (like road markings)
+                if (!isHovered && distance > 100) {
+                    this.ctx.setLineDash([8, 12]);
+                    this.ctx.strokeStyle = `rgba(255, 255, 255, ${pulse * 0.3})`;
+                    this.ctx.lineWidth = 1.5;
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(fromBuilding.x, fromBuilding.y);
+                    this.ctx.lineTo(toBuilding.x, toBuilding.y);
+                    this.ctx.stroke();
+                }
             }
             
-            this.ctx.stroke();
             this.ctx.setLineDash([]); // Reset dash pattern
         });
     }
     
+
     drawTooltip() {
         if (!this.hoveredPathway) return;
         
@@ -373,41 +461,56 @@ class CampusGraphVisualizer {
     
     drawBuildings() {
         this.buildings.forEach((building, index) => {
-            const pulse = Math.sin((this.animationFrame + index * 10) * 0.03) * 3 + building.radius;
+            const pulse = Math.sin((this.animationFrame + index * 10) * 0.03) * 2 + building.radius;
             
-            // Shadow
+            // Outer glow (selection/emphasis effect)
             this.ctx.beginPath();
-            this.ctx.arc(building.x + 2, building.y + 2, pulse, 0, Math.PI * 2);
-            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+            this.ctx.arc(building.x, building.y, pulse + 8, 0, Math.PI * 2);
+            this.ctx.fillStyle = `${building.color}15`;
             this.ctx.fill();
             
-            // Building node with gradient
+            // Shadow for depth
+            this.ctx.beginPath();
+            this.ctx.arc(building.x + 3, building.y + 3, pulse, 0, Math.PI * 2);
+            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+            this.ctx.fill();
+            
+            // Building body with gradient
             const gradient = this.ctx.createRadialGradient(
-                building.x, building.y, 0,
+                building.x - 5, building.y - 5, 0,
                 building.x, building.y, pulse
             );
-            gradient.addColorStop(0, building.color);
-            gradient.addColorStop(1, this.darkenColor(building.color, 20));
+            gradient.addColorStop(0, this.lightenColor(building.color, 20));
+            gradient.addColorStop(1, building.color);
             
             this.ctx.beginPath();
             this.ctx.arc(building.x, building.y, pulse, 0, Math.PI * 2);
             this.ctx.fillStyle = gradient;
             this.ctx.fill();
             
-            // Border
+            // Outer border (white)
             this.ctx.strokeStyle = 'white';
-            this.ctx.lineWidth = 3;
+            this.ctx.lineWidth = 4;
             this.ctx.stroke();
             
-            // Building ID
-            this.ctx.fillStyle = 'white';
+            // Inner border (colored)
+            this.ctx.strokeStyle = this.darkenColor(building.color, 30);
+            this.ctx.lineWidth = 2;
+            this.ctx.stroke();
+            
+            // Building ID with background
+            this.ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            this.ctx.beginPath();
+            this.ctx.arc(building.x, building.y, 12, 0, Math.PI * 2);
+            this.ctx.fill();
+            
+            this.ctx.fillStyle = this.darkenColor(building.color, 40);
             this.ctx.font = 'bold 14px Inter, sans-serif';
             this.ctx.textAlign = 'center';
             this.ctx.textBaseline = 'middle';
             this.ctx.fillText(building.id, building.x, building.y);
             
-            // Building name
-            this.ctx.fillStyle = '#2d3748';
+            // Building name with background box
             this.ctx.font = '600 12px Inter, sans-serif';
             this.ctx.textAlign = 'center';
             this.ctx.textBaseline = 'top';
@@ -416,22 +519,64 @@ class CampusGraphVisualizer {
             const maxWidth = 120;
             const words = building.name.split(' ');
             let line = '';
-            let y = building.y + pulse + 10;
+            let y = building.y + pulse + 12;
+            const lines = [];
             
             for (let word of words) {
                 const testLine = line + word + ' ';
                 const metrics = this.ctx.measureText(testLine);
                 
                 if (metrics.width > maxWidth && line !== '') {
-                    this.ctx.fillText(line.trim(), building.x, y);
+                    lines.push(line.trim());
                     line = word + ' ';
-                    y += 16;
                 } else {
                     line = testLine;
                 }
             }
-            this.ctx.fillText(line.trim(), building.x, y);
+            lines.push(line.trim());
+            
+            // Draw background for text
+            const textPadding = 6;
+            const boxHeight = lines.length * 16 + textPadding * 2;
+            const boxWidth = Math.max(...lines.map(l => this.ctx.measureText(l).width)) + textPadding * 2;
+            
+            this.ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+            this.ctx.beginPath();
+            const rectX = building.x - boxWidth / 2;
+            const rectY = y - textPadding;
+            const radius = 4;
+            this.ctx.moveTo(rectX + radius, rectY);
+            this.ctx.lineTo(rectX + boxWidth - radius, rectY);
+            this.ctx.arc(rectX + boxWidth - radius, rectY + radius, radius, -Math.PI/2, 0);
+            this.ctx.lineTo(rectX + boxWidth, rectY + boxHeight - radius);
+            this.ctx.arc(rectX + boxWidth - radius, rectY + boxHeight - radius, radius, 0, Math.PI/2);
+            this.ctx.lineTo(rectX + radius, rectY + boxHeight);
+            this.ctx.arc(rectX + radius, rectY + boxHeight - radius, radius, Math.PI/2, Math.PI);
+            this.ctx.lineTo(rectX, rectY + radius);
+            this.ctx.arc(rectX + radius, rectY + radius, radius, Math.PI, -Math.PI/2);
+            this.ctx.closePath();
+            this.ctx.fill();
+            
+            // Draw border for text box
+            this.ctx.strokeStyle = `${building.color}40`;
+            this.ctx.lineWidth = 1;
+            this.ctx.stroke();
+            
+            // Draw text lines
+            this.ctx.fillStyle = '#2d3748';
+            lines.forEach((line, i) => {
+                this.ctx.fillText(line, building.x, y + i * 16);
+            });
         });
+    }
+    
+    lightenColor(color, percent) {
+        const num = parseInt(color.replace('#', ''), 16);
+        const amt = Math.round(2.55 * percent);
+        const R = Math.min(255, (num >> 16) + amt);
+        const G = Math.min(255, ((num >> 8) & 0x00FF) + amt);
+        const B = Math.min(255, (num & 0x0000FF) + amt);
+        return `#${(0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1)}`;
     }
     
     drawLegend() {

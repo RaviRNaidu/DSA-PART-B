@@ -104,12 +104,12 @@ def setup_rvce_campus() -> CampusGraph:
         # South corridor
         (1, 10, 150, 3),     # Main Gate ↔ Parking Area
         (10, 8, 200, 5),     # Parking Area ↔ Hostel Block A
-        (8, 6, 150, 7),      # Hostel Block A ↔ ECE Block
         
         # Medical and Sports
         (3, 9, 280, 2),      # CSE Block ↔ Medical Center
         (5, 7, 320, 4),      # Cafeteria ↔ Sports Complex
         (6, 7, 280, 6),      # ECE Block ↔ Sports Complex
+        (5, 8, 160, 5),      # Cafeteria ↔ Hostel Block A (direct path)
     ]
     
     for b1, b2, distance, congestion in pathways:

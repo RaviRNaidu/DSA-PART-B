@@ -315,7 +315,7 @@ AVERAGE: A* explores 38.4% fewer nodes while finding identical optimal paths
 | 9 | Medical Center | Facility | (400, 200) |
 | 10 | Parking Area | Junction | (100, 200) |
 
-### Pathways (14 Edges - All Bidirectional)
+### Pathways (16 Edges - All Bidirectional)
 ```
 1.  Main Gate ↔ Admin Office (80m)
 2.  Admin Office ↔ CSE Block (120m)
@@ -327,17 +327,21 @@ AVERAGE: A* explores 38.4% fewer nodes while finding identical optimal paths
 8.  CSE Block ↔ ECE Block (250m)
 9.  Main Gate ↔ Parking Area (150m)
 10. Parking Area ↔ Hostel Block A (200m)
-11. Hostel Block A ↔ ECE Block (150m)
-12. CSE Block ↔ Medical Center (280m)
-13. Cafeteria ↔ Sports Complex (320m)
-14. ECE Block ↔ Sports Complex (280m)
+11. CSE Block ↔ Medical Center (280m)
+12. Admin Office ↔ Medical Center (220m)
+13. Library ↔ Medical Center (180m)
+14. Cafeteria ↔ Sports Complex (320m)
+15. ECE Block ↔ Sports Complex (280m)
+16. Cafeteria ↔ Hostel Block A (160m)
 ```
+
+**Note:** ECE Block ↔ Hostel Block A pathway removed (Cafeteria is geographically between them)
 
 ### Graph Statistics
 - Vertices: 10
-- Edges: 14
-- Density: 14/45 ≈ 31% (sparse)
-- Average Degree: 2.8
+- Edges: 16
+- Density: 16/45 ≈ 36% (sparse)
+- Average Degree: 3.2
 - Connected: Yes (all buildings reachable)
 
 ---

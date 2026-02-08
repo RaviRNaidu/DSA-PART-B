@@ -34,7 +34,6 @@ campus.add_pathway(2, 4, 200)  # Admin - Library
 campus.add_pathway(3, 6, 250)  # CSE - ECE (shortcut)
 campus.add_pathway(1, 10, 150) # Main Gate - Parking
 campus.add_pathway(10, 8, 200) # Parking - Hostel
-campus.add_pathway(8, 6, 150)  # Hostel - ECE
 campus.add_pathway(3, 9, 280)  # CSE - Medical
 campus.add_pathway(5, 7, 320)  # Cafeteria - Sports
 campus.add_pathway(6, 7, 280)  # ECE - Sports

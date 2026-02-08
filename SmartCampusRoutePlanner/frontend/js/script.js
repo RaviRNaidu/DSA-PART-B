@@ -14,18 +14,18 @@ const buildingNames = {
     '10': 'Parking Area'
 };
 
-// Building coordinates for map visualization (x, y)
+// Building coordinates for map visualization (x, y) - Realistic Campus Layout
 const buildingCoordinates = {
-    '1': { x: 150, y: 100, type: 'junction' },      // Main Gate
-    '2': { x: 300, y: 80, type: 'admin' },          // Admin Office
-    '3': { x: 250, y: 200, type: 'classroom' },     // CSE Block
-    '4': { x: 450, y: 150, type: 'facility' },      // Library
-    '5': { x: 500, y: 280, type: 'facility' },      // Cafeteria
-    '6': { x: 600, y: 120, type: 'classroom' },     // ECE Block
-    '7': { x: 700, y: 300, type: 'facility' },      // Sports Complex
-    '8': { x: 450, y: 380, type: 'residential' },   // Hostel Block A
-    '9': { x: 150, y: 350, type: 'facility' },      // Medical Center
-    '10': { x: 750, y: 420, type: 'junction' }      // Parking Area
+    '1': { x: 100, y: 250, type: 'junction' },      // Main Gate - left entrance
+    '2': { x: 225, y: 150, type: 'admin' },         // Admin Office - near entrance
+    '3': { x: 405, y: 125, type: 'classroom' },     // CSE Block - academic area
+    '4': { x: 495, y: 200, type: 'facility' },      // Library - central
+    '5': { x: 585, y: 275, type: 'facility' },      // Cafeteria - central
+    '6': { x: 675, y: 175, type: 'classroom' },     // ECE Block - academic area
+    '7': { x: 720, y: 325, type: 'facility' },      // Sports Complex - far right
+    '8': { x: 495, y: 375, type: 'residential' },   // Hostel Block A - bottom
+    '9': { x: 315, y: 325, type: 'facility' },      // Medical Center - accessible
+    '10': { x: 180, y: 375, type: 'junction' }      // Parking Area - near entrance
 };
 
 // Building type colors
@@ -80,6 +80,60 @@ algorithmOptions.forEach(option => {
 });
 
 findRouteBtn.addEventListener('click', findRoute);
+
+// Traffic Simulation Button
+const simulateTrafficBtn = document.getElementById('simulateTrafficBtn');
+if (simulateTrafficBtn) {
+    simulateTrafficBtn.addEventListener('click', async () => {
+        const timeSelect = document.getElementById('timeSelect');
+        const trafficStatus = document.getElementById('trafficStatus');
+        const selectedTime = timeSelect.value;
+        
+        try {
+            simulateTrafficBtn.disabled = true;
+            simulateTrafficBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Simulating...';
+            trafficStatus.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating traffic...';
+            
+            // Call simulation API
+            const response = await fetch(`${API_URL}/admin/simulate-time`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ time: selectedTime })
+            });
+            
+            if (!response.ok) throw new Error('Failed to simulate traffic');
+            
+            const result = await response.json();
+            
+            // Reload pathway weights to get updated congestion
+            await loadPathwayWeights();
+            
+            // Check if map is already visible (route has been found)
+            const mapContainer = document.getElementById('mapContainer');
+            if (mapContainer && !mapContainer.classList.contains('d-none')) {
+                // Re-render the map with current route if exists
+                renderCampusMap([]);
+            }
+            
+            // Show success feedback
+            const timeLabel = timeSelect.options[timeSelect.selectedIndex].text;
+            trafficStatus.innerHTML = `<i class="fas fa-check-circle text-success"></i> ${timeLabel} applied`;
+            
+            // Brief flash to show something changed
+            setTimeout(() => {
+                trafficStatus.innerHTML = '<i class="fas fa-info-circle"></i> Red lines = High traffic (>40%)';
+            }, 3000);
+            
+        } catch (error) {
+            console.error('Traffic simulation error:', error);
+            trafficStatus.innerHTML = '<i class="fas fa-exclamation-triangle text-danger"></i> Simulation failed';
+        } finally {
+            simulateTrafficBtn.disabled = false;
+            simulateTrafficBtn.innerHTML = '<i class="fas fa-play"></i> Apply Traffic Simulation';
+        }
+    });
+}
+
 // Fetch pathway weights on load
 async function loadPathwayWeights() {
     try {
@@ -139,6 +193,10 @@ async function findRoute() {
     showLoading();
 
     try {
+        // CRITICAL: Reload the map with fresh blocked pathway data BEFORE finding route
+        // This ensures the visualization reflects current blocked pathways
+        await renderCampusMap([]);
+        
         // Make API call
         const response = await fetch(`${API_URL}/route?source=${startId}&destination=${destId}&algorithm=${algorithm}`);
         
@@ -155,6 +213,7 @@ async function findRoute() {
         if (data.error) {
             showError(data.error);
         } else {
+            // Render the route on the updated map
             displayRoute(data, algorithm);
             showSuccess();
         }
@@ -201,6 +260,18 @@ function displayRoute(data, algorithm) {
     // Build route timeline
     const routePath = document.getElementById('routePath');
     routePath.innerHTML = '';
+
+    // Display warning if route was adjusted due to blocked pathways
+    if (data.warning) {
+        const warningHTML = `
+            <div class="alert alert-warning" role="alert" style="margin-bottom: 1rem;">
+                <i class="fas fa-exclamation-triangle"></i> <strong>Route Adjusted</strong><br>
+                ${data.warning}<br>
+                <small>Blocked pathways are shown as grey dotted lines on the map.</small>
+            </div>
+        `;
+        routePath.innerHTML += warningHTML;
+    }
 
     path.forEach((buildingId, index) => {
         const buildingName = buildingNames[buildingId];
@@ -284,12 +355,12 @@ async function renderCampusMap(highlightPath = []) {
         [3, 6],   // CSE Block to ECE Block - 250m
         [1, 10],  // Main Gate to Parking Area - 150m
         [10, 8],  // Parking Area to Hostel Block A - 200m
-        [8, 6],   // Hostel Block A to ECE Block - 150m
         [3, 9],   // CSE Block to Medical Center - 280m
         [2, 9],   // Admin Office to Medical Center - 220m
         [4, 9],   // Library to Medical Center - 180m
         [5, 7],   // Cafeteria to Sports Complex - 320m
-        [6, 7]    // ECE Block to Sports Complex - 280m
+        [6, 7],   // ECE Block to Sports Complex - 280m
+        [5, 8]    // Cafeteria to Hostel Block A - 160m
     ];
 
     // Congestion threshold: pathways with >40% congestion show as red
@@ -317,6 +388,7 @@ async function renderCampusMap(highlightPath = []) {
         // Determine if pathway has high traffic based on congestion threshold
         const hasHighTraffic = weightData && weightData.congestion > HIGH_CONGESTION_THRESHOLD;
 
+        // Create straight line for pathway
         const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
         line.setAttribute('x1', fromCoord.x);
         line.setAttribute('y1', fromCoord.y);
@@ -325,27 +397,26 @@ async function renderCampusMap(highlightPath = []) {
         
         // Style based on whether pathway is blocked or has high traffic
         if (pathwayBlocked) {
-            // Blocked pathway - show as dotted gray line
+            // Blocked pathway - show as dotted grey line
             line.setAttribute('class', 'edge blocked');
-            line.setAttribute('stroke', '#999999');
-            line.setAttribute('stroke-width', '2');
-            line.setAttribute('stroke-opacity', '0.4');
-            line.setAttribute('stroke-dasharray', '5,5');
+            line.setAttribute('stroke', '#9e9e9e');
+            line.setAttribute('stroke-width', '5');
+            line.setAttribute('stroke-opacity', '1');
+            line.setAttribute('stroke-dasharray', '10,10');
         } else if (hasHighTraffic) {
-            // High traffic pathway - show as red
+            // High traffic pathway - show as orange/red
             line.setAttribute('class', 'edge traffic');
-            line.setAttribute('stroke', '#ff5252');
-            line.setAttribute('stroke-width', '3');
+            line.setAttribute('stroke', '#ff9800');
+            line.setAttribute('stroke-width', '4');
             line.setAttribute('stroke-opacity', '0.8');
         } else {
-            // Normal pathway - show as blue
+            // Normal pathway - show as blue with road-like appearance
             line.setAttribute('class', 'edge normal');
             line.setAttribute('stroke', '#64b5f6');
-            line.setAttribute('stroke-width', '2.5');
-            line.setAttribute('stroke-opacity', '0.6');
+            line.setAttribute('stroke-width', '3.5');
+            line.setAttribute('stroke-opacity', '0.7');
         }
         
-        line.setAttribute('fill', 'none');
         line.style.cursor = 'pointer';
         line.style.transition = 'stroke-width 0.2s, stroke-opacity 0.2s';
         
@@ -359,33 +430,40 @@ async function renderCampusMap(highlightPath = []) {
         
         // Add hover effects
         line.addEventListener('mouseenter', function() {
-            this.setAttribute('stroke-width', '6');
+            this.setAttribute('stroke-width', '7');
             this.setAttribute('stroke-opacity', '1');
         });
         
         line.addEventListener('mouseleave', function() {
-            if (pathwayBlocked) {
-                this.setAttribute('stroke-width', '2');
-                this.setAttribute('stroke-opacity', '0.4');
-            } else if (hasHighTraffic) {
-                this.setAttribute('stroke-width', '3');
-                this.setAttribute('stroke-opacity', '0.8');
-            } else {
-                this.setAttribute('stroke-width', '2.5');
-                this.setAttribute('stroke-opacity', '0.6');
-            }
+            const isBlocked = this.classList.contains('blocked');
+            const isTraffic = this.classList.contains('traffic');
+            this.setAttribute('stroke-width', isBlocked || isTraffic ? '4' : '3.5');
+            this.setAttribute('stroke-opacity', isBlocked ? '0.7' : (isTraffic ? '0.8' : '0.7'));
         });
-
+        
         edgesGroup.appendChild(line);
     });
 
-    // Draw highlighted path
+    // Draw highlighted path (route)
     if (highlightPath && highlightPath.length > 1) {
+        // Safety check: verify route doesn't contain blocked pathways
+        let routeContainsBlockedPath = false;
+        for (let i = 0; i < highlightPath.length - 1; i++) {
+            if (isBlocked(highlightPath[i], highlightPath[i + 1])) {
+                console.error(`⚠️ WARNING: Route contains BLOCKED pathway ${highlightPath[i]} → ${highlightPath[i + 1]}`);
+                routeContainsBlockedPath = true;
+            }
+        }
+        
+        // Draw route segments
         for (let i = 0; i < highlightPath.length - 1; i++) {
             const from = highlightPath[i];
             const to = highlightPath[i + 1];
             const fromCoord = buildingCoordinates[from];
             const toCoord = buildingCoordinates[to];
+            
+            // Check if this specific segment is blocked (shouldn't happen, but extra safety)
+            const segmentBlocked = isBlocked(from, to);
             
             // Get pathway weight data
             const pathwayKey = getPathwayKey(from, to);
@@ -397,10 +475,10 @@ async function renderCampusMap(highlightPath = []) {
             pathLine.setAttribute('x2', toCoord.x);
             pathLine.setAttribute('y2', toCoord.y);
             pathLine.setAttribute('class', 'highlight-path');
-            pathLine.setAttribute('stroke', '#4caf50');
-            pathLine.setAttribute('stroke-width', '4');
+            // If segment is blocked (error case), show as RED instead of green
+            pathLine.setAttribute('stroke', segmentBlocked ? '#ff0000' : '#4caf50');
+            pathLine.setAttribute('stroke-width', '5');
             pathLine.setAttribute('stroke-opacity', '1');
-            pathLine.setAttribute('fill', 'none');
             pathLine.setAttribute('filter', 'url(#glowPath)');
             pathLine.setAttribute('stroke-linecap', 'round');
             pathLine.style.cursor = 'pointer';
@@ -409,7 +487,8 @@ async function renderCampusMap(highlightPath = []) {
             // Add detailed tooltip for path segments
             if (weightData) {
                 const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-                title.textContent = `✓ CHOSEN PATH\n${buildingNames[from]} → ${buildingNames[to]}\nDistance: ${weightData.distance}m\nCongestion: ${weightData.congestion}%\nEffective Weight: ${weightData.weight.toFixed(1)}m\n(This segment is part of the optimal route)`;
+                const blockedWarning = segmentBlocked ? '\n⚠️ ERROR: This segment is BLOCKED!' : '';
+                title.textContent = `✓ CHOSEN PATH\n${buildingNames[from]} → ${buildingNames[to]}\nDistance: ${weightData.distance}m\nCongestion: ${weightData.congestion}%\nEffective Weight: ${weightData.weight.toFixed(1)}m\n(This segment is part of the optimal route)${blockedWarning}`;
                 pathLine.appendChild(title);
             }
             
@@ -419,10 +498,16 @@ async function renderCampusMap(highlightPath = []) {
             });
             
             pathLine.addEventListener('mouseleave', function() {
-                this.setAttribute('stroke-width', '4');
+                this.setAttribute('stroke-width', '5');
             });
 
             pathHighlightGroup.appendChild(pathLine);
+        }
+        
+        // If route contains blocked pathway, show alert to user
+        if (routeContainsBlockedPath) {
+            console.error('🚨 CRITICAL: Backend returned a route through blocked pathways!');
+            alert('ERROR: The route contains blocked pathways. This should not happen. Please report this bug.');
         }
     }
 
@@ -559,12 +644,12 @@ async function runConnectivityAnalysis() {
     }
 }
 
-// Evacuation Planning Analysis (BFS)
+// Evacuation Planning Analysis (BFS) - Find route to Main Gate
 async function runEvacuationAnalysis() {
     // Get source building from current selection or ask user
     const source = startLocationSelect.value;
     if (!source) {
-        showError('Please select a starting location first');
+        showError('Please select your starting location first');
         return;
     }
     
@@ -579,7 +664,7 @@ async function runEvacuationAnalysis() {
         }
         
         // Display results
-        displayAnalysisResults('Evacuation Planning (BFS)', formatEvacuationResults(data));
+        displayAnalysisResults('Evacuation Route to Main Gate (BFS)', formatEvacuationResults(data));
         
     } catch (error) {
         console.error('Error:', error);
@@ -694,6 +779,34 @@ function formatConnectivityResults(data) {
 function formatEvacuationResults(data) {
     let html = '<div class="analysis-results">';
     
+    // Check if already at exit
+    if (data.already_at_exit) {
+        html += '<div class="alert alert-success">';
+        html += `<h5><i class="fas fa-check-circle"></i> ${data.message}</h5>`;
+        html += `<p class="mb-0">No evacuation needed - you are at the campus exit point.</p>`;
+        html += '</div>';
+        html += '</div>';
+        return html;
+    }
+    
+    // Check if evacuation failed (Main Gate unreachable)
+    if (data.evacuation_failed) {
+        html += '<div class="alert alert-danger">';
+        html += `<h5><i class="fas fa-exclamation-triangle"></i> ${data.error_message}</h5>`;
+        html += '<p><strong>Recommended Action:</strong> Seek alternative exit or shelter in place until rescue arrives.</p>';
+        html += '</div>';
+        
+        if (data.blocked_pathways && data.blocked_pathways.length > 0) {
+            html += '<div class="alert alert-warning mt-2">';
+            html += `<strong><i class="fas fa-road-barrier"></i> Blocked Pathways:</strong><br>`;
+            html += `<small>${data.blocked_pathways.join('<br>')}</small>`;
+            html += '</div>';
+        }
+        
+        html += '</div>';
+        return html;
+    }
+    
     // Show blockage status
     if (data.considers_blockages && data.blocked_pathways_count > 0) {
         html += '<div class="alert alert-warning">';
@@ -703,45 +816,47 @@ function formatEvacuationResults(data) {
         html += '</div>';
     }
     
-    // Summary
+    // Evacuation Route Summary
     html += '<div class="alert alert-info">';
-    html += `<strong>Evacuation from:</strong> ${data.source.name}<br>`;
-    html += `<strong>Reachable buildings:</strong> ${data.reachable_count}/${data.reachable_count + data.unreachable_count}<br>`;
-    html += `<strong>Max distance:</strong> ${data.max_distance} hops`;
+    html += `<h6><i class="fas fa-route"></i> Evacuation Route to Main Gate</h6>`;
+    html += `<strong>From:</strong> ${data.source.name}<br>`;
+    html += `<strong>To:</strong> ${data.destination.name} (Campus Exit)<br>`;
+    html += `<strong>Total Distance:</strong> ${data.total_distance} hop(s)<br>`;
+    html += `<strong>Number of Steps:</strong> ${data.steps}`;
     html += '</div>';
     
-    // Critical warning if buildings isolated
-    if (data.critical_warning) {
-        html += `<div class="alert alert-danger"><strong>${data.critical_warning}</strong></div>`;
+    // Show evacuation path visually
+    if (data.path_names && data.path_names.length > 0) {
+        html += '<h6><i class="fas fa-map-marked-alt"></i> Evacuation Path:</h6>';
+        html += '<div class="alert alert-light">';
+        html += '<p class="mb-0" style="font-size: 0.95em;">';
+        html += data.path_names.join(' <i class="fas fa-arrow-right text-success"></i> ');
+        html += '</p>';
+        html += '</div>';
     }
     
-    // Evacuation stages/layers
-    if (data.evacuation_stages && data.evacuation_stages.length > 0) {
-        html += '<h6><i class="fas fa-layer-group"></i> Evacuation Stages (by distance):</h6>';
+    // Step-by-step evacuation instructions
+    if (data.evacuation_steps && data.evacuation_steps.length > 0) {
+        html += '<h6><i class="fas fa-list-ol"></i> Step-by-Step Evacuation Instructions:</h6>';
         html += '<div class="table-responsive">';
         html += '<table class="table table-sm table-striped">';
-        html += '<thead><tr><th>Stage</th><th>Distance</th><th>Buildings</th></tr></thead>';
+        html += '<thead><tr><th style="width: 60px;">Step</th><th>From</th><th></th><th>To</th></tr></thead>';
         html += '<tbody>';
-        data.evacuation_stages.forEach(stage => {
-            const buildingNames = stage.buildings.map(b => b.name).join(', ');
+        data.evacuation_steps.forEach(step => {
             html += '<tr>';
-            html += `<td><span class="badge bg-primary">${stage.description}</span></td>`;
-            html += `<td>${stage.stage} hops</td>`;
-            html += `<td>${buildingNames}</td>`;
+            html += `<td><span class="badge bg-primary">${step.step}</span></td>`;
+            html += `<td>${step.from.name}</td>`;
+            html += `<td class="text-center"><i class="fas fa-arrow-right text-success"></i></td>`;
+            html += `<td><strong>${step.to.name}</strong></td>`;
             html += '</tr>';
         });
         html += '</tbody></table>';
         html += '</div>';
-    }
-    
-    // Unreachable buildings
-    if (data.unreachable_buildings && data.unreachable_buildings.length > 0) {
-        html += '<div class="alert alert-danger mt-3">';
-        html += '<strong><i class="fas fa-times-circle"></i> Unreachable Buildings:</strong><br>';
-        html += data.unreachable_buildings.map(b => b.name).join(', ');
+        
+        // Final step - exit campus
+        html += '<div class="alert alert-success mt-2">';
+        html += '<i class="fas fa-door-open"></i> <strong>Final Step:</strong> Exit campus through Main Gate to safety';
         html += '</div>';
-    } else {
-        html += '<div class="alert alert-success mt-3">All buildings are reachable from this location!</div>';
     }
     
     html += '</div>';

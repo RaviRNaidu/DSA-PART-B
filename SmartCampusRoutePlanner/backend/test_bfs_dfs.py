@@ -52,7 +52,7 @@ def setup_rvce_campus() -> CampusGraph:
     campus.add_building(9, "Medical Center", 400, 200, "facility")
     campus.add_building(10, "Parking Area", 100, 200, "junction")
     
-    # Add 14 pathways (edges)
+    # Add 13 pathways (edges) - removed ECE↔Hostel (Cafeteria is between them)
     campus.add_pathway(1, 2, 80)    # Main Gate ↔ Admin Office
     campus.add_pathway(2, 3, 120)   # Admin Office ↔ CSE Block
     campus.add_pathway(3, 4, 150)   # CSE Block ↔ Library
@@ -63,7 +63,6 @@ def setup_rvce_campus() -> CampusGraph:
     campus.add_pathway(3, 6, 250)   # CSE Block ↔ ECE Block
     campus.add_pathway(1, 10, 150)  # Main Gate ↔ Parking Area
     campus.add_pathway(10, 8, 200)  # Parking Area ↔ Hostel Block A
-    campus.add_pathway(8, 6, 150)   # Hostel Block A ↔ ECE Block
     campus.add_pathway(3, 9, 280)   # CSE Block ↔ Medical Center
     campus.add_pathway(5, 7, 320)   # Cafeteria ↔ Sports Complex
     campus.add_pathway(6, 7, 280)   # ECE Block ↔ Sports Complex

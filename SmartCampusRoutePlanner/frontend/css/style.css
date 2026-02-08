@@ -1,18 +1,18 @@
 /* Campus Route Planner - Modern UI Stylesheet */
 
 :root {
-    --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    --secondary-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-    --success-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-    --accent-gradient: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
-    --dark-gradient: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+    --primary-gradient: linear-gradient(135deg, #1e88e5 0%, #1565c0 100%);
+    --secondary-gradient: linear-gradient(135deg, #42a5f5 0%, #2196f3 100%);
+    --success-gradient: linear-gradient(135deg, #26c6da 0%, #00acc1 100%);
+    --accent-gradient: linear-gradient(135deg, #29b6f6 0%, #0288d1 100%);
+    --dark-gradient: linear-gradient(135deg, #263238 0%, #37474f 100%);
     
-    --primary-color: #667eea;
-    --secondary-color: #764ba2;
-    --success-color: #43e97b;
-    --warning-color: #feca57;
-    --danger-color: #ff6b6b;
-    --info-color: #4facfe;
+    --primary-color: #1e88e5;
+    --secondary-color: #1565c0;
+    --success-color: #26c6da;
+    --warning-color: #ffa726;
+    --danger-color: #ef5350;
+    --info-color: #42a5f5;
     
     --bg-light: #f8f9fa;
     --bg-white: #ffffff;
@@ -43,7 +43,7 @@
 
 body {
     font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+    background: linear-gradient(135deg, #0d47a1 0%, #1565c0 50%, #1e88e5 100%);
     background-size: 200% 200%;
     animation: gradientShift 15s ease infinite;
     min-height: 100vh;
@@ -924,7 +924,7 @@ footer p {
 }
 
 .bg-map {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #1e88e5 0%, #1565c0 100%);
 }
 
 .map-body {
@@ -944,12 +944,19 @@ footer p {
 /* SVG Elements */
 .campus-map .edge {
     transition: all 0.3s ease;
+    pointer-events: auto !important;
+    cursor: pointer;
 }
 
 .campus-map .edge.normal {
     stroke: #64b5f6;
     stroke-width: 2.5;
     stroke-opacity: 0.6;
+}
+
+.campus-map .edge.blocked {
+    pointer-events: auto !important;
+    cursor: help;
 }
 
 .campus-map .edge.traffic {

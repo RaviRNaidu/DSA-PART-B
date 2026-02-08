@@ -114,17 +114,42 @@ def analyze_connectivity(campus: CampusGraph, pathway_manager=None) -> Dict[str,
 
 def analyze_evacuation(campus: CampusGraph, source_id: int, pathway_manager=None) -> Dict[str, Any]:
     """
-    Analyze evacuation routes using BFS from a source building.
+    Analyze evacuation route from current location to Main Gate (exit point).
     NOW CONSIDERS BLOCKED PATHWAYS!
     
     Returns evacuation planning data including:
-    - Distance layers from source (avoiding blocked pathways)
-    - Buildings at each evacuation stage
-    - Reachable buildings (considering blockages)
-    - Buildings that became unreachable due to blockages
+    - Evacuation path from source to Main Gate (Building 1)
+    - Step-by-step directions to exit campus
+    - Total distance to safety
+    - Alternative if Main Gate is unreachable
     """
     if source_id not in campus.buildings:
         return {'error': 'Invalid source building ID'}
+    
+    # Main Gate is Building 1 (the campus entry/exit point)
+    MAIN_GATE_ID = 1
+    
+    # If already at Main Gate, no evacuation needed
+    if source_id == MAIN_GATE_ID:
+        return {
+            'source': {
+                'id': source_id,
+                'name': campus.get_building(source_id).name
+            },
+            'destination': {
+                'id': MAIN_GATE_ID,
+                'name': campus.get_building(MAIN_GATE_ID).name
+            },
+            'already_at_exit': True,
+            'message': '✅ You are already at the Main Gate (campus exit)',
+            'evacuation_path': [source_id],
+            'path_names': [campus.get_building(source_id).name],
+            'total_distance': 0,
+            'steps': 0,
+            'analysis_type': 'BFS Evacuation to Main Gate',
+            'blocked_pathways_count': 0,
+            'considers_blockages': False
+        }
     
     # If pathway_manager is provided, use temp graph without blocked pathways
     if pathway_manager:
@@ -136,49 +161,73 @@ def analyze_evacuation(campus: CampusGraph, source_id: int, pathway_manager=None
         blocked_edges = []
         has_blockages = False
     
+    # Use BFS to find path from source to Main Gate
     bfs = BFSTraversal(analysis_campus)
-    reachable, distances = bfs.traverse_from_source(source_id)
+    reachable_info = bfs.get_reachable_vertices(source_id)
     
-    # Group buildings by distance (evacuation layers)
-    layers = {}
-    for building_id in reachable:
-        dist = distances[building_id]
-        if dist not in layers:
-            layers[dist] = []
-        layers[dist].append({
-            'id': building_id,
-            'name': campus.get_building(building_id).name
+    # Check if Main Gate is reachable
+    if MAIN_GATE_ID not in reachable_info:
+        # Main Gate not reachable - critical evacuation failure
+        result = {
+            'source': {
+                'id': source_id,
+                'name': campus.get_building(source_id).name
+            },
+            'destination': {
+                'id': MAIN_GATE_ID,
+                'name': campus.get_building(MAIN_GATE_ID).name
+            },
+            'evacuation_failed': True,
+            'error_message': '🚨 CRITICAL: Main Gate is unreachable from your location!',
+            'analysis_type': 'BFS Evacuation to Main Gate',
+            'blocked_pathways_count': len(blocked_edges),
+            'considers_blockages': has_blockages
+        }
+        
+        if has_blockages:
+            result['blocked_pathways'] = [
+                f"{campus.get_building(e[0]).name} ↔ {campus.get_building(e[1]).name}"
+                for e in blocked_edges
+            ]
+            result['warning'] = 'Main Gate unreachable due to blocked pathways. Seek alternative exit or shelter in place.'
+        
+        return result
+    
+    # Extract evacuation path to Main Gate
+    distance, path = reachable_info[MAIN_GATE_ID]
+    
+    # Build step-by-step evacuation instructions
+    evacuation_steps = []
+    for i in range(len(path) - 1):
+        from_id = path[i]
+        to_id = path[i + 1]
+        from_name = campus.get_building(from_id).name
+        to_name = campus.get_building(to_id).name
+        evacuation_steps.append({
+            'step': i + 1,
+            'from': {'id': from_id, 'name': from_name},
+            'to': {'id': to_id, 'name': to_name},
+            'instruction': f"Move from {from_name} to {to_name}"
         })
-    
-    # Create ordered evacuation stages
-    evacuation_stages = [
-        {
-            'stage': distance,
-            'description': f'Evacuation Wave {distance}' if distance > 0 else 'Evacuation Source',
-            'buildings': sorted(layers[distance], key=lambda x: x['id']),
-            'count': len(layers[distance])
-        } for distance in sorted(layers.keys())
-    ]
-    
-    # Find max distance
-    max_distance = max(layers.keys()) if layers else 0
-    
-    # Find unreachable buildings
-    all_buildings = set(campus.buildings.keys())
-    unreachable = all_buildings - reachable
     
     result = {
         'source': {
             'id': source_id,
             'name': campus.get_building(source_id).name
         },
-        'evacuation_stages': evacuation_stages,
-        'reachable_count': len(reachable),
-        'unreachable_count': len(unreachable),
-        'max_distance': max_distance,
-        'analysis_type': 'BFS Evacuation Planning',
+        'destination': {
+            'id': MAIN_GATE_ID,
+            'name': campus.get_building(MAIN_GATE_ID).name
+        },
+        'evacuation_path': path,
+        'path_names': [campus.get_building(bid).name for bid in path],
+        'total_distance': distance,
+        'steps': len(evacuation_steps),
+        'evacuation_steps': evacuation_steps,
+        'analysis_type': 'BFS Evacuation to Main Gate',
         'blocked_pathways_count': len(blocked_edges),
-        'considers_blockages': has_blockages
+        'considers_blockages': has_blockages,
+        'success': True
     }
     
     # Add blocked pathways info if any
@@ -187,17 +236,7 @@ def analyze_evacuation(campus: CampusGraph, source_id: int, pathway_manager=None
             f"{campus.get_building(e[0]).name} ↔ {campus.get_building(e[1]).name}"
             for e in blocked_edges
         ]
-        result['warning'] = f'{len(blocked_edges)} pathway(s) blocked - evacuation routes adjusted accordingly'
-    
-    if unreachable:
-        result['unreachable_buildings'] = [
-            {
-                'id': b_id,
-                'name': campus.get_building(b_id).name
-            } for b_id in unreachable
-        ]
-        if has_blockages:
-            result['critical_warning'] = f'⚠️ {len(unreachable)} building(s) ISOLATED due to blocked pathways!'
+        result['warning'] = f'{len(blocked_edges)} pathway(s) blocked - evacuation route avoids blocked pathways'
     
     return result
 

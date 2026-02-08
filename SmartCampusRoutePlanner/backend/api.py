@@ -70,12 +70,12 @@ try:
     campus.add_pathway(3, 6, 250)     # CSE Block to ECE Block
     campus.add_pathway(1, 10, 150)    # Main Gate to Parking Area
     campus.add_pathway(10, 8, 200)    # Parking Area to Hostel Block A
-    campus.add_pathway(8, 6, 150)     # Hostel Block A to ECE Block
     campus.add_pathway(3, 9, 280)     # CSE Block to Medical Center
     campus.add_pathway(2, 9, 220)     # Admin Office to Medical Center (alternate route)
     campus.add_pathway(4, 9, 180)     # Library to Medical Center (alternate route)
     campus.add_pathway(5, 7, 320)     # Cafeteria to Sports Complex
     campus.add_pathway(6, 7, 280)     # ECE Block to Sports Complex
+    campus.add_pathway(5, 8, 160)     # Cafeteria to Hostel Block A (direct path)
     
     # Initialize planners
     dijkstra_planner = DijkstraRoutePlanner(campus)
@@ -709,6 +709,56 @@ def admin_check_blocked(building1, building2):
     
     except Exception as e:
         print(f"Error checking pathway block status: {e}")
+        return jsonify({'error': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/api/admin/simulate-time', methods=['POST'])
+def simulate_time():
+    """
+    Simulate a specific time of day to see traffic patterns.
+    
+    POST body: {"time": "12:30"} - 24-hour format
+    
+    Returns updated pathway congestion levels.
+    """
+    try:
+        data = request.get_json()
+        if not data or 'time' not in data:
+            return jsonify({'error': 'Time parameter required (format: "HH:MM")'}), 400
+        
+        simulated_time = data['time']
+        
+        # Parse the time to create a datetime object
+        from datetime import datetime, timedelta
+        try:
+            hour, minute = map(int, simulated_time.split(':'))
+            sim_datetime = datetime.now().replace(hour=hour, minute=minute, second=0, microsecond=0)
+        except ValueError:
+            return jsonify({'error': 'Invalid time format. Use HH:MM (e.g., "12:30")'}), 400
+        
+        # Update congestion for all pathways based on simulated time
+        for building_id in campus.adjacency_list:
+            for edge in campus.adjacency_list[building_id]:
+                from_congestion = get_time_based_congestion(building_id, sim_datetime)
+                to_congestion = get_time_based_congestion(edge.destination.id, sim_datetime)
+                edge.congestion = max(from_congestion, to_congestion)
+        
+        print(f"[TRAFFIC SIMULATION] Time set to {simulated_time}")
+        
+        return jsonify({
+            'success': True,
+            'simulated_time': simulated_time,
+            'message': f'Traffic congestion updated for {simulated_time}',
+            'info': {
+                'lunch_time': '12:00-14:00 (70% congestion near Cafeteria)',
+                'morning_peak': '08:00-10:00 (60% congestion near Main Gate)',
+                'break_time': '10:30-11:30 (50% congestion)',
+                'off_peak': 'Other times (5% base congestion)'
+            }
+        })
+    
+    except Exception as e:
+        print(f"Error simulating time: {e}")
         return jsonify({'error': f'Server error: {str(e)}'}), 500
 
 
