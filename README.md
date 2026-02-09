@@ -205,7 +205,7 @@ Copyright (c) 2026 Smart Campus Route Planner Contributors
 
 ## Quick Links
 
-- **Repository**: https://github.com/RaviRNaidu/smart-campus-route-planner
+- **Repository**: [https://github.com/RaviRNaidu/smart-campus-route-planner](https://github.com/RaviRNaidu/DSA-PART-B.git)
 - **Documentation**: See `Files/` directory
 - **Issues**: https://github.com/RaviRNaidu/smart-campus-route-planner/issues
 
